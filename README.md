@@ -31,7 +31,7 @@ In this folder run `python3 -m http.server 8000`, then open `http://localhost:80
 
 ## Tests
 - `database/test.sh` checks the database rules (84 checks).
-- `tests/live.sh` runs the whole app in a browser on a temporary database (63 checks).
+- `tests/live.sh` runs the whole app in a browser on a temporary database (65 checks).
 
 ## Work time
 - Start and Stop use the server's clock. A timer can be forgotten: after 16 hours it asks for the real finish time, and the record is marked as typed in.

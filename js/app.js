@@ -3,6 +3,7 @@ import { api, LIVE } from './api.js';
 import { addDays, moveMonth, lastDay, satColumn, dhakaDate, smallPicture, STATUS, short, monthName, at, ticking, hm } from './util.js';
 import { layout, login, publicForm, sent, WINDOWS, reportWork, live, isLate, personOf, timeLine } from './pages.js';
 import { TIME_WINDOWS, running } from './today.js';
+import './fresh.js';
 
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
 const VIEW = { ...WINDOWS, ...TIME_WINDOWS };

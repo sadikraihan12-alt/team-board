@@ -83,6 +83,11 @@ const { chromium } = require('playwright');
   await A.click('.mebtn'); await A.click('#me a'); await A.fill('[name=old]', 'wrong'); await A.fill('[name=new]', 'ana-pass-22'); await A.click('form .bk'); ok('old password is checked', await has(A, 'Wrong user ID or password')); await A.fill('[name=old]', 'ana-pass-1'); await A.click('form .bk'); ok('password changed', await has(A, 'Password changed'));
   await A.click('.mebtn'); await A.click('[data-do=password]'); ok('your menu opens the password box', await A.waitForFunction(() => document.activeElement?.name === 'old' && !document.querySelector('#me').matches(':popover-open')).then(() => true, () => false)); await A.click('.mebtn'); await A.click('#me [data-do=logout]'); await login(A, 'ana', 'ana-pass-22'); ok('new password works', await A.waitForSelector('.mebtn').then(() => true, () => false));
   const Z = await open(); await login(Z, 'stranger', 'stranger-1'); ok('login without a team place refused', await has(Z, 'not on the team yet'));
+  // A new version comes online while somebody has the old one open
+  const N = await open(); await N.waitForTimeout(1200); let loads = 0; N.on('load', () => loads++);
+  const css = await (await N.request.get(u + '/style.css')).text(); await N.route('**/style.css', r => r.fulfill({ contentType: 'text/css', body: css + '/* new */' }));
+  await N.fill('[name=id]', 'ana'); await N.clock.install(); await N.clock.runFor(301000); await N.waitForTimeout(700); await N.clock.runFor(6000); await N.waitForTimeout(400); ok('a new version waits while you type', loads === 0 && await N.inputValue('[name=id]') === 'ana');
+  await N.fill('[name=id]', ''); await N.evaluate(() => document.activeElement.blur()); await N.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await N.waitForTimeout(1500); ok('then the board renews itself, once', loads === 1);
   ok('no page errors ' + errs.join(' | '), !errs.length);
   await b.close(); process.exit(bad);
 })().catch(e => { console.error('FAIL stopped:', e.message.slice(0, 600)); process.exit(1); });
