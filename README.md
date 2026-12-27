@@ -1,4 +1,4 @@
-# Team board
+# FoxMerit Creatives Team Board
 A project management system for a creative department: monthly projects by brand, a status board, a calendar, requests from other departments, and weekly and monthly reports.
 
 ## How it works

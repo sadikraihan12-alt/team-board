@@ -56,11 +56,11 @@ const week = S => {
   })}</div>`;
 };
 
-const teamNow = S => html`<section class="g box"><h2>Team now</h2>${active(S.data.members).map(m => {
+const teamNow = S => html`<section><h2 class="sec">Team now</h2><div class="tn">${active(S.data.members).map(m => {
   const s = running(S, m.member_id), min = worked(S, m.member_id, S.today), off = offOn(S, m.member_id, S.today).filter(o => o.status === 'approved'), all = off.find(o => o.kind !== 'hours');
   const state = forgotten(S, s) ? 'Timer left running' : s ? `Working since ${clock(s.started_at)}` : all ? KIND[all.kind] : min ? 'Stopped' : hoursOn(S, m.member_id, dow(S.today)).is_off ? 'Day off' : 'Not started';
-  return html`<button class="pr who has" data-do="times" data-id="${m.member_id}">${face(S, m.member_id, `md ${s && !forgotten(S, s) ? 'in' : ''}`)}<div><b>${nick(S, m.member_id)}</b><span>${state}${off.filter(o => o.kind === 'hours').map(o => `, out ${nice(o.from_time)} to ${nice(o.to_time)}`).join('')}</span></div><span>${min ? hm(min) : ''}</span></button>`;
-})}</section>`;
+  return html`<button class="g who" data-do="times" data-id="${m.member_id}">${face(S, m.member_id, `md ${s && !forgotten(S, s) ? 'in' : ''}`)}<div><b>${nick(S, m.member_id)}</b><span>${state}${off.filter(o => o.kind === 'hours').map(o => `, out ${nice(o.from_time)} to ${nice(o.to_time)}`).join('')}</span></div><b class="w">${min ? hm(min) : '–'}</b></button>`;
+})}</div></section>`;
 
 const offItem = (S, o, lead) => html`<button class="pr who ${lead ? 'has' : ''}" data-do="off" data-id="${o.off_id}">${lead && face(S, o.member_id, 'md')}<div><b>${lead ? nick(S, o.member_id) : KIND[o.kind]}</b><span>${lead ? KIND[o.kind] + ', ' : ''}${offWhen(o)}</span></div>${mark(o)}</button>`;
 export const todayPage = S => {
@@ -71,7 +71,8 @@ export const todayPage = S => {
   ${wait.length > 0 && html`<section class="g box ask"><h2>${count(wait.length, 'time-off ticket')} waiting for you</h2>${wait.map(o => offItem(S, o, true))}</section>`}
   ${week(S)}
   ${work.length > 0 && html`<h2 class="sec">Your work now</h2><div class="days solo1"><div class="colh">${rowHead()}</div>${work.map(p => row(S, p))}</div>`}
-  <div class="two">${S.me.is_lead && teamNow(S)}<section class="g box"><h2>Time off</h2>${mine.length ? mine.map(o => offItem(S, o)) : html`<p>Leave, sick leave, or out for some hours: send a ticket and see the answer here.</p>`}${others.length > 0 && html`<h3 class="sub">Coming up in the team</h3>${others.map(o => offItem(S, o, true))}`}</section></div></main>`;
+  ${S.me.is_lead && teamNow(S)}
+  <h2 class="sec">Time off</h2><section class="g box">${mine.length ? mine.map(o => offItem(S, o)) : html`<p>Leave, sick leave, or out for some hours: send a ticket and see the answer here.</p>`}${others.length > 0 && html`<h3 class="sub">Coming up in the team</h3>${others.map(o => offItem(S, o, true))}`}</section></main>`;
 };
 
 const local = t => { const d = new Date(t); return dhakaDate(d) + 'T' + clock(d); };
