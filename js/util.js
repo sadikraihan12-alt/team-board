@@ -41,10 +41,12 @@ export async function smallPicture(file, W = 640, H = 400, most = 110000) {
     await img.decode();
   } catch { throw new Error('This file is not a picture I can read. Try a JPG or PNG.'); } finally { URL.revokeObjectURL(url); }
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
-  const k = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+  const W0 = img.naturalWidth, H0 = img.naturalHeight, place = k => g.drawImage(img, (W - W0 * k) / 2, (H - H0 * k) / 2, W0 * k, H0 * k);
+  const fill = Math.max(W / W0, H / H0), fit = Math.min(W / W0, H / H0);
   g.fillStyle = '#fff';
   g.fillRect(0, 0, W, H);
-  g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  // Close to the right shape: fill the frame. Otherwise show the whole picture on a soft blur of itself, so nothing is cut off
+  if (fit / fill > .86 || W === H) place(fill); else { g.filter = 'blur(26px)'; place(fill * 1.15); g.filter = 'none'; place(fit); }
   for (let q = .78; q > .2; q -= .12) { const s = c.toDataURL('image/jpeg', q); if (s.length <= most) return s; }
   throw new Error('This picture is too detailed. Try another one.');
 }

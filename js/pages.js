@@ -27,23 +27,27 @@ const pic = (S, p, c = '') => {
   if (image) return html`<div class="bw ${c}" style="background-image:url(${image})"></div>`;
   return tile(by(S.data.brands, 'brand_id', p.brand_id), c);
 };
+// SMMGen is SG, Shohoj Fly is SF, Standard is St
+const initials = name => { const caps = name.match(/[A-Z]/g) || []; return caps.length > 1 ? caps[0] + caps.at(-1) : name.slice(0, 2); };
 const tile = (b, c = '') => {
   const color = b?.color || '#777777', [r, g, l] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
-  return html`<div class="bw ${c}" style="background-color:${color};color:${r * .3 + g * .59 + l * .11 > 145 ? '#0c0c0c' : '#fff'}">${(b?.brand_name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}</div>`;
+  return html`<div class="bw ${c}" style="background-color:${color};color:${r * .3 + g * .59 + l * .11 > 145 ? '#0c0c0c' : '#fff'}">${initials(b?.brand_name || '?')}</div>`;
 };
 const tag = s => html`<span class="stt ${s}">${STATUS[s]}</span>`;
 const when = (S, p) => {
   if (!p.due_date) return 'No deadline';
   if (p.status === 'completed') return short(p.due_date);
   const n = daysBetween(S.today, p.due_date);
-  if (n < 0) return html`<span class="late">Late by ${count(-n, 'day')}</span>`;
-  return n === 0 ? html`<span class="late">Due today</span>` : n <= 3 ? `Due in ${count(n, 'day')}` : short(p.due_date);
+  if (n < 0) return html`<span class="late">${count(-n, 'day')} late</span>`;
+  return n === 0 ? html`<span class="late">Due today</span>` : n <= 3 ? `${count(n, 'day')} left` : short(p.due_date);
 };
-const card = (S, p, drag) => html`<button class="card" data-do="project" data-id="${p.project_id}" ${drag && canMove(S, p) ? html`draggable="true"` : ''}>${pic(S, p)}<span class="lab"><b>${p.title}</b><span><span class="by">${face(S, p.assigned_to)}${personOf(S, p.assigned_to)}</span><span>${when(S, p)}</span></span></span></button>`;
+// The picture is shown whole, with the words under it
+const card = (S, p, drag, head) => html`<button class="card" data-do="project" data-id="${p.project_id}" ${drag && canMove(S, p) ? html`draggable="true"` : ''}>${pic(S, p)}<span class="lab">${head && html`<u>${head}</u>`}<b>${p.title}</b><small>${brandOf(S, p)}, ${typeOf(S, p)}</small><span class="ft"><span class="by">${face(S, p.assigned_to)}<span>${personOf(S, p.assigned_to)}</span></span><span class="du">${when(S, p)}</span></span></span></button>`;
 
 // One project as a row, and one day's projects as a stack
 const cell = (label, value, c = '') => html`<span class="${c}"><u>${label}</u>${value}</span>`;
-export const row = (S, p) => html`<button class="lines pj" data-do="project" data-id="${p.project_id}">${pic(S, p)}<b>${p.title}</b>${cell('Brand', brandOf(S, p))}${cell('Type', typeOf(S, p))}${cell('Assigned to', html`<span class="by">${face(S, p.assigned_to)}${personOf(S, p.assigned_to)}</span>`)}${cell('Assigned by', p.assigned_by)}${cell('Deadline', short(p.due_date), isLate(S, p) ? 'late' : '')}${cell('Priority', PRIORITY[p.priority], /high/.test(p.priority) ? 'hi' : '')}<span class="sl">${tag(p.status)}</span></button>`;
+export const row = (S, p) => html`<button class="lines pj" data-do="project" data-id="${p.project_id}">${pic(S, p)}<b>${p.title}<small>${brandOf(S, p)}, ${typeOf(S, p)}</small></b>${cell('Brand', brandOf(S, p), 'wd')}${cell('Type', typeOf(S, p), 'wd')}${cell('Assigned to', html`<span class="by">${face(S, p.assigned_to)}<span>${personOf(S, p.assigned_to)}</span></span>`)}${cell('Assigned by', p.assigned_by)}${cell('Deadline', short(p.due_date), isLate(S, p) ? 'late' : '')}${cell('Priority', PRIORITY[p.priority], /high/.test(p.priority) ? 'hi' : '')}<span class="sl">${tag(p.status)}</span></button>`;
+export const rowHead = () => html`<div class="lines"><span></span>${['Project', 'Brand', 'Type', 'Assigned to', 'Assigned by', 'Deadline', 'Priority', 'Status'].map(x => html`<span>${x}</span>`)}</div>`;
 const stack = (S, list, date) => {
   const open = S.open.has(date);
   return html`<div class="stk ${open ? 'open' : ''} ${S.dealt === date ? 'dealt' : ''}">${(open ? list : list.slice(0, 1)).map(p => row(S, p))}${list.length > 1 && html`${!open && html`<div class="edge"></div>${list.length > 2 && html`<div class="edge"></div>`}`}<button class="more" data-do="stack" data-id="${date}" aria-expanded="${open}"><i>${open ? 'Show less' : list.length - 1 + ' more'}</i></button>`}</div>`;
@@ -52,13 +56,13 @@ const dayList = (S, every) => {
   const list = inMonth(S).sort(urgentFirst);
   const days = monthDays(S.month).map(d => [d, list.filter(p => p.start_date === d)]).filter(([, l]) => every || l.length);
   if (!days.length) return html`<p class="g box">No projects here this month.</p>`;
-  return html`<div class="days"><div class="colh"><span>Date</span><div class="lines"><span></span>${['Project', 'Brand', 'Type', 'Assigned to', 'Assigned by', 'Deadline', 'Priority', 'Status'].map(x => html`<span>${x}</span>`)}</div></div>
+  return html`<div class="days"><div class="colh"><span>Date</span>${rowHead()}</div>
   ${days.map(([d, l], i) => html`<div class="day ${d === S.today ? 'now' : ''}" style="--i:${Math.min(i, 9)}"><div class="dn">${+d.slice(8)}<small>${weekday(d)}</small></div>${l.length ? stack(S, l, d) : S.me.is_lead ? html`<div><button class="addp" data-do="new" data-id="${d}">+ Add project</button></div>` : html`<div class="addp">No projects</div>`}</div>`)}</div>`;
 };
 
 // Parts shared by the pages
 const people = S => html`<div class="g pill menu" data-keep="who"><button class="${S.who === 'all' ? 'on' : ''}" aria-pressed="${S.who === 'all'}" data-do="who" data-id="all">Everyone</button>${active(S.data.members).map(m => html`<button class="${S.who === m.member_id ? 'on' : ''}" aria-pressed="${S.who === m.member_id}" data-do="who" data-id="${m.member_id}">${face(S, m.member_id)}${m.full_name}</button>`)}</div>`;
-const month = (S, sub, right) => html`<div class="hd"><div><div class="mon"><h1 class="${monthName(S.month).length > 7 ? 'lg' : ''}">${monthName(S.month)}</h1><div><button class="arr" data-do="month" data-id="-1" aria-label="Month before">←</button><button class="arr" data-do="month" data-id="1" aria-label="Next month">→</button></div></div><p>${sub}</p></div>${right}</div>`;
+const month = (S, sub, right) => html`<div class="hd ${right ? 'low' : ''}"><div><div class="mon"><h1 class="${monthName(S.month).length > 7 ? 'lg' : ''}">${monthName(S.month)}</h1><div><button class="arr" data-do="month" data-id="-1" aria-label="Month before">←</button><button class="arr" data-do="month" data-id="1" aria-label="Next month">→</button></div></div><p>${sub}</p></div>${right}</div>`;
 const bar = list => html`<div class="bar">${['completed', 'review', 'revision', 'ongoing', 'planned'].map(s => { const n = list.filter(p => p.status === s).length; return n > 0 && html`<i class="${s}" style="flex:${n}" title="${STATUS[s]}: ${n}"></i>`; })}</div>`;
 const brandName = S => S.brand === 'all' ? 'All brands' : by(S.data.brands, 'brand_id', S.brand)?.brand_name;
 
@@ -80,14 +84,14 @@ const PAGES = {
     const care = [...new Set([...late, ...open.filter(p => daysBetween(S.today, p.due_date) <= 3), ...now.filter(p => p.status === 'review' || p.status === 'revision')])].slice(0, 6);
     const brands = active(S.data.brands).filter(b => S.brand === 'all' || b.brand_id === S.brand);
     return html`${month(S, `${brandName(S)}, today is ${long(S.today)}`)}<main>
-    <div class="num">${[['Projects this month', list.length], ['Finished', list.filter(p => p.status === 'completed').length], ['Waiting for review', now.filter(p => p.status === 'review').length], ['Late', late.length]].map(([t, n], i) => html`<div class="g" style="--i:${i}"><span>${t}</span><b class="w ${i === 3 && n ? 'hot' : ''}">${n}</b></div>`)}${next ? card(S, next) : html`<div class="g"><span>Next deadline</span><h2>Nothing due</h2></div>`}</div>
+    <div class="num">${[['Projects this month', list.length], ['Finished', list.filter(p => p.status === 'completed').length], ['Waiting for review', now.filter(p => p.status === 'review').length], ['Late', late.length]].map(([t, n], i) => html`<div class="g" style="--i:${i}"><span>${t}</span><b class="w ${i === 3 && n ? 'hot' : ''}">${n}</b></div>`)}${next ? card(S, next, false, 'Next deadline') : html`<div class="g"><span>Next deadline</span><h2>Nothing due</h2></div>`}</div>
     <div class="two"><section class="g"><h2>Brands</h2>${brands.length ? brands.map(b => { const l = list.filter(p => p.brand_id === b.brand_id); return html`<button class="br" data-do="brand" data-id="${b.brand_id}">${tile(b)}<b>${b.brand_name}</b>${bar(l)}<span>${l.length ? `${l.filter(p => p.status === 'completed').length} of ${l.length} done` : 'No projects'}</span></button>`; }) : html`<p>No brands yet. ${S.me.is_lead ? 'Add the first one with the + button below.' : ''}</p>`}<div class="key">${['completed', 'review', 'revision', 'ongoing', 'planned'].map(s => html`<span><i class="${s}"></i>${STATUS[s]}</span>`)}</div></section>
     <section class="g"><h2>Needs attention</h2>${care.length ? care.map(p => html`<button class="at" data-do="project" data-id="${p.project_id}">${pic(S, p)}<div><b>${p.title}</b><span>${personOf(S, p.assigned_to)}, ${brandOf(S, p)}</span></div><span>${isLate(S, p) || (p.status !== 'review' && p.status !== 'revision') ? when(S, p) : STATUS[p.status]}</span></button>`) : html`<p>All good. Nothing is late or waiting.</p>`}</section></div>
     <div class="wl">${active(S.data.members).map(m => { const l = now.filter(p => p.assigned_to === m.member_id), n = l.filter(p => p.status === 'completed').length; return html`<button class="g" data-do="person" data-id="${m.member_id}"><b class="w by">${face(S, m.member_id, 'md')}${m.full_name}</b>${bar(l)}<p>${l.length - n} open, ${n} done</p></button>`; })}</div></main>`;
   },
   board(S) {
     const list = onBoard(S).sort(urgentFirst), old = list.filter(p => p.start_date < S.month).length;
-    return html`${month(S, count(list.length, 'project') + (old ? `, ${old} still open from earlier` : ''), people(S))}<main><div class="cols" data-keep="cols">${Object.entries(STATUS).map(([s, name], i) => { const l = list.filter(p => p.status === s); return html`<section class="g col" data-status="${s}" style="--i:${i}"><h2>${name}<span>${l.length}</span></h2>${l.length ? l.map(p => card(S, p, true)) : html`<p>Nothing here</p>`}</section>`; })}</div></main>`;
+    return html`${month(S, count(list.length, 'project') + (old ? `, ${old} still open from earlier` : ''), people(S))}<main><div class="cols" data-keep="cols">${Object.entries(STATUS).map(([s, name], i) => { const l = list.filter(p => p.status === s); if (s === 'completed') l.sort((x, y) => y.completed_on.localeCompare(x.completed_on)); return html`<section class="g col" data-status="${s}" style="--i:${i}"><h2>${name}<span>${l.length}</span></h2>${l.length ? html`${(s === 'completed' && !S.allDone ? l.slice(0, 5) : l).map(p => card(S, p, true))}${s === 'completed' && l.length > 5 && html`<button class="btn ln full" data-do="allDone">${S.allDone ? 'Show less' : `Show all ${l.length}`}</button>`}` : html`<p>Nothing here</p>`}</section>`; })}</div></main>`;
   },
   calendar(S) {
     const list = inMonth(S), days = monthDays(S.month);
@@ -153,8 +157,7 @@ export const WINDOWS = {
   project(S, id) {
     const p = by(S.data.projects, 'project_id', +id);
     if (!p) return html`${top('Not found')}`;
-    return html`${top(p.title, `${brandOf(S, p)}, ${typeOf(S, p)}`)}${pic(S, p, 'cover')}
-    <div class="fx"><div><span>Assigned to</span><b class="by">${face(S, p.assigned_to)}${personOf(S, p.assigned_to)}</b></div><div><span>Assigned by</span><b>${p.assigned_by}</b></div><div><span>Priority</span><b>${PRIORITY[p.priority]}</b></div><div><span>Start date</span><b>${short(p.start_date)}</b></div><div><span>Deadline</span><b class="${isLate(S, p) ? 'late' : ''}">${short(p.due_date)}</b></div><div><span>Finished</span><b>${p.completed_on ? short(p.completed_on) : 'Not yet'}</b></div></div>
+    return html`${top(p.title, `${brandOf(S, p)}, ${typeOf(S, p)}`)}<div class="pv">${pic(S, p, 'cover')}<div class="fx"><div><span>Assigned to</span><b class="by">${face(S, p.assigned_to)}${personOf(S, p.assigned_to)}</b></div><div><span>Assigned by</span><b>${p.assigned_by}</b></div><div><span>Priority</span><b>${PRIORITY[p.priority]}</b></div><div><span>Start date</span><b>${short(p.start_date)}</b></div><div><span>Deadline</span><b class="${isLate(S, p) ? 'late' : ''}">${short(p.due_date)}</b></div><div><span>Finished</span><b>${p.completed_on ? short(p.completed_on) : 'Not yet'}</b></div></div></div>
     <div class="lb">Status</div>${canMove(S, p) && !p.is_archived ? html`<div class="sts">${Object.entries(STATUS).map(([s, t]) => html`<button class="${p.status === s ? 'on' : ''}" aria-pressed="${p.status === s}" data-do="status" data-id="${p.project_id}" data-to="${s}">${t}</button>`)}</div>` : html`<div class="sts">${tag(p.status)}</div>`}<p class="err" role="alert"></p>
     ${p.notes && html`<h3>Notes</h3><p class="long">${p.notes}</p>`}
     <div class="rowb" style="margin-top:18px">${p.file_link && html`<a class="btn bk" href="${p.file_link}" target="_blank" rel="noopener noreferrer">Open file link</a>`}${canMove(S, p) && html`<button class="btn ln" data-do="picture" data-id="${p.project_id}">${S.covers.has(p.project_id) ? 'Change picture' : 'Add picture'}</button>`}${S.me.is_lead && html`<button class="btn ln" data-do="edit" data-id="${p.project_id}">Edit</button><button class="btn ln" data-do="${p.is_archived ? 'restore' : 'remove'}" data-id="${p.project_id}">${p.is_archived ? 'Bring back' : 'Remove'}</button>`}</div>

@@ -1,6 +1,6 @@
 // The Today page: the work timer, the day's summary, the week, and time off
 import { html, STATUS, addDays, short, long, weekday, satColumn, dhakaDate, clock, at, hm, ticking, count, urgentFirst } from './util.js';
-import { row, live, isLate, personOf, face, top, options, by, active } from './pages.js';
+import { row, rowHead, live, isLate, personOf, face, top, options, by, active } from './pages.js';
 
 export const KIND = { leave: 'Leave', sick: 'Sick leave', hours: 'Out for some hours' };
 const ANSWER = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' };
@@ -70,7 +70,7 @@ export const todayPage = S => {
   <div class="two">${timer(S)}<section class="g box"><h2>Your day so far</h2>${daySummary(S)}</section></div>
   ${wait.length > 0 && html`<section class="g box ask"><h2>${count(wait.length, 'time-off ticket')} waiting for you</h2>${wait.map(o => offItem(S, o, true))}</section>`}
   ${week(S)}
-  ${work.length > 0 && html`<h2 class="sec">Your work now</h2><div class="days">${work.map(p => row(S, p))}</div>`}
+  ${work.length > 0 && html`<h2 class="sec">Your work now</h2><div class="days solo1"><div class="colh">${rowHead()}</div>${work.map(p => row(S, p))}</div>`}
   <div class="two" style="margin-top:28px">${S.me.is_lead && teamNow(S)}<section class="g box"><h2>Time off</h2>${mine.length ? mine.map(o => offItem(S, o)) : html`<p>Leave, sick leave, or out for some hours: send a ticket and see the answer here.</p>`}${others.length > 0 && html`<h3 class="sub">Coming up in the team</h3>${others.map(o => offItem(S, o, true))}`}</section></div></main>`;
 };
 
