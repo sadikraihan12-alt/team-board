@@ -34,17 +34,17 @@ export const hm = min => { const m = Math.max(0, Math.floor(min)); return m < 60
 export const ticking = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
 
 // Makes a small 640 x 400 JPEG from any picture, so the database stays light
-export async function smallPicture(file) {
+export async function smallPicture(file, W = 640, H = 400, most = 110000) {
   const img = new Image(), url = URL.createObjectURL(file);
   try {
     img.src = url;
     await img.decode();
   } catch { throw new Error('This file is not a picture I can read. Try a JPG or PNG.'); } finally { URL.revokeObjectURL(url); }
-  const c = Object.assign(document.createElement('canvas'), { width: 640, height: 400 }), g = c.getContext('2d');
-  const k = Math.max(640 / img.naturalWidth, 400 / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d');
+  const k = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
   g.fillStyle = '#fff';
-  g.fillRect(0, 0, 640, 400);
-  g.drawImage(img, (640 - w) / 2, (400 - h) / 2, w, h);
-  for (let q = .78; q > .2; q -= .12) { const s = c.toDataURL('image/jpeg', q); if (s.length <= 110000) return s; }
+  g.fillRect(0, 0, W, H);
+  g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  for (let q = .78; q > .2; q -= .12) { const s = c.toDataURL('image/jpeg', q); if (s.length <= most) return s; }
   throw new Error('This picture is too detailed. Try another one.');
 }

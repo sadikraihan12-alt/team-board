@@ -1,6 +1,6 @@
 // The Today page: the work timer, the day's summary, the week, and time off
 import { html, STATUS, addDays, short, long, weekday, satColumn, dhakaDate, clock, at, hm, ticking, count, urgentFirst } from './util.js';
-import { row, live, isLate, personOf, top, options, by, active } from './pages.js';
+import { row, live, isLate, personOf, face, top, options, by, active } from './pages.js';
 
 export const KIND = { leave: 'Leave', sick: 'Sick leave', hours: 'Out for some hours' };
 const ANSWER = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' };
@@ -47,7 +47,7 @@ const week = S => {
   const id = S.wk && by(S.data.members, 'member_id', S.wk)?.is_active ? S.wk : S.me.member_id, first = addDays(S.today, -satColumn(S.today) + 7 * (S.wkMove || 0)), days = [...Array(7)].map((_, i) => addDays(first, i));
   const total = days.reduce((n, d) => n + worked(S, id, d), 0);
   return html`<div class="wh"><div><h2 class="sec">${S.wkMove ? `${short(first)} to ${short(days[6])}` : 'This week'}</h2><p>${total ? `${hm(total)} worked` : 'No work time yet'}</p></div><div><button class="arr" data-do="wkMove" data-id="-1" aria-label="Week before">←</button><button class="arr" data-do="wkMove" data-id="1" aria-label="Next week">→</button></div></div>
-  ${S.me.is_lead && html`<div class="g pill menu wkp" data-keep="wk">${active(S.data.members).map(m => html`<button class="${m.member_id === id ? 'on' : ''}" aria-pressed="${m.member_id === id}" data-do="wkWho" data-id="${m.member_id}">${m.full_name}</button>`)}</div>`}
+  ${S.me.is_lead && html`<div class="g pill menu wkp" data-keep="wk">${active(S.data.members).map(m => html`<button class="${m.member_id === id ? 'on' : ''}" aria-pressed="${m.member_id === id}" data-do="wkWho" data-id="${m.member_id}">${face(S, m.member_id)}${m.full_name}</button>`)}</div>`}
   <div class="week">${days.map((d, i) => {
     const h = hoursOn(S, id, dow(d)), off = offOn(S, id, d), all = off.find(o => o.kind !== 'hours' && o.status === 'approved'), min = worked(S, id, d);
     const due = live(S).filter(p => p.assigned_to === id && p.due_date === d && p.status !== 'completed');
@@ -59,14 +59,14 @@ const week = S => {
 const teamNow = S => html`<section class="g box"><h2>Team now</h2>${active(S.data.members).map(m => {
   const s = running(S, m.member_id), min = worked(S, m.member_id, S.today), off = offOn(S, m.member_id, S.today).filter(o => o.status === 'approved'), all = off.find(o => o.kind !== 'hours');
   const state = forgotten(S, s) ? 'Timer left running' : s ? `Working since ${clock(s.started_at)}` : all ? KIND[all.kind] : min ? 'Stopped' : hoursOn(S, m.member_id, dow(S.today)).is_off ? 'Day off' : 'Not started';
-  return html`<button class="pr who" data-do="times" data-id="${m.member_id}"><div><b><i class="${s && !forgotten(S, s) ? 'in' : ''}"></i>${m.full_name}</b><span>${state}${off.filter(o => o.kind === 'hours').map(o => `, out ${nice(o.from_time)} to ${nice(o.to_time)}`).join('')}</span></div><span>${min ? hm(min) : ''}</span></button>`;
+  return html`<button class="pr who has" data-do="times" data-id="${m.member_id}">${face(S, m.member_id, `md ${s && !forgotten(S, s) ? 'in' : ''}`)}<div><b>${m.full_name}</b><span>${state}${off.filter(o => o.kind === 'hours').map(o => `, out ${nice(o.from_time)} to ${nice(o.to_time)}`).join('')}</span></div><span>${min ? hm(min) : ''}</span></button>`;
 })}</section>`;
 
-const offItem = (S, o, lead) => html`<button class="pr who" data-do="off" data-id="${o.off_id}"><div><b>${lead ? personOf(S, o.member_id) : KIND[o.kind]}</b><span>${lead ? KIND[o.kind] + ', ' : ''}${offWhen(o)}</span></div>${mark(o)}</button>`;
+const offItem = (S, o, lead) => html`<button class="pr who ${lead ? 'has' : ''}" data-do="off" data-id="${o.off_id}">${lead && face(S, o.member_id, 'md')}<div><b>${lead ? personOf(S, o.member_id) : KIND[o.kind]}</b><span>${lead ? KIND[o.kind] + ', ' : ''}${offWhen(o)}</span></div>${mark(o)}</button>`;
 export const todayPage = S => {
   const me = S.me.member_id, wait = waiting(S), mine = S.data.off.filter(o => o.member_id === me).sort((a, b) => b.off_id - a.off_id).slice(0, 5), others = S.me.is_lead ? S.data.off.filter(o => o.member_id !== me && o.status === 'approved' && o.end_date >= S.today).sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 8) : [];
   const work = live(S).filter(p => p.assigned_to === me && p.status !== 'completed' && p.start_date <= S.today).sort(urgentFirst).slice(0, 5);
-  return html`<div class="hd"><div><h1>Today</h1><p>${weekday(S.today, 'long')}, ${long(S.today)}. Hello, ${S.me.full_name}</p></div><button class="btn ln" data-do="askOff">Ask for time off</button></div><main>
+  return html`<div class="hd"><div class="hi1">${face(S, me, 'lg')}<div><h1>Today</h1><p>${weekday(S.today, 'long')}, ${long(S.today)}. Hello, ${S.me.full_name}</p></div></div><button class="btn ln" data-do="askOff">Ask for time off</button></div><main>
   <div class="two">${timer(S)}<section class="g box"><h2>Your day so far</h2>${daySummary(S)}</section></div>
   ${wait.length > 0 && html`<section class="g box ask"><h2>${count(wait.length, 'time-off ticket')} waiting for you</h2>${wait.map(o => offItem(S, o, true))}</section>`}
   ${week(S)}

@@ -16,7 +16,7 @@ A project management system for a creative department: monthly projects by brand
 - `lib/`: the Supabase library, version 2.110.0 (MIT licence)
 
 ## Set it up
-1. **Database:** make a project on supabase.com. In the SQL Editor, run `database/01_schema.sql`, `02_logic.sql`, `03_security.sql` and `04_time.sql`, in this order.
+1. **Database:** make a project on supabase.com. In the SQL Editor, run `database/01_schema.sql`, `02_logic.sql`, `03_security.sql`, `04_time.sql` and `05_photos.sql`, in this order.
 2. **Close sign-up:** in Authentication, turn off "Allow new users to sign up". Only the lead makes logins.
 3. **First login:** in Authentication, Users, add a user with the email `yourid@team-board.local` and a password, and mark it as confirmed. Then run this in the SQL Editor:
    ```sql
@@ -30,8 +30,8 @@ A project management system for a creative department: monthly projects by brand
 In this folder run `python3 -m http.server 8000`, then open `http://localhost:8000`. With an empty `js/config.js` it shows the demo.
 
 ## Tests
-- `database/test.sh` checks the database rules (80 checks).
-- `tests/live.sh` runs the whole app in a browser on a temporary database (57 checks).
+- `database/test.sh` checks the database rules (84 checks).
+- `tests/live.sh` runs the whole app in a browser on a temporary database (58 checks).
 
 ## Work time
 - Start and Stop use the server's clock. A timer can be forgotten: after 16 hours it asks for the real finish time, and the record is marked as typed in.

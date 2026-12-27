@@ -50,6 +50,8 @@ const real = {
     return { members, brands, types, projects, requests, links, hours, sessions, off, moves };
   },
   covers: ids => ids.length ? all('project_covers', 'project_id', q => q.in('project_id', ids)) : Promise.resolve([]),
+  faces: () => all('member_photos', 'member_id'),
+  async setFace(member_id, image) { read(await sb.from('member_photos').upsert({ member_id, image, updated_at: new Date().toISOString() })); },
   history: id => all('status_history', 'history_id', q => q.eq('project_id', id)),
   async add(table, row) { return read(await sb.from(table).insert(row).select())[0]; },
   async edit(table, key, id, row) {
@@ -61,7 +63,7 @@ const real = {
   async call(name, args) { return read(await sb.rpc(name, args)); },
   async backup() {
     const out = { made_at: new Date().toISOString() };
-    for (const [t, k] of [['members', 'member_id'], ['brands', 'brand_id'], ['project_types', 'type_id'], ['projects', 'project_id'], ['project_covers', 'project_id'], ['status_history', 'history_id'], ['request_links', 'link_id'], ['project_requests', 'request_id'], ['work_hours', 'member_id'], ['work_sessions', 'session_id'], ['time_off', 'off_id'], ['change_history', 'change_id']]) out[t] = await all(t, k);
+    for (const [t, k] of [['members', 'member_id'], ['brands', 'brand_id'], ['project_types', 'type_id'], ['projects', 'project_id'], ['project_covers', 'project_id'], ['member_photos', 'member_id'], ['status_history', 'history_id'], ['request_links', 'link_id'], ['project_requests', 'request_id'], ['work_hours', 'member_id'], ['work_sessions', 'session_id'], ['time_off', 'off_id'], ['change_history', 'change_id']]) out[t] = await all(t, k);
     return out;
   },
 };

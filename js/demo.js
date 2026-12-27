@@ -15,7 +15,7 @@ const sessions = [[1, 9, '09:02', '13:04'], [1, 9, '14:01', '18:10'], [1, 11, '0
 const hours = [0, 4].map(weekday => ({ member_id: 6, weekday, is_off: true, start_time: '09:00', end_time: '18:00' }));
 const off = [[4, 'sick', 14, 14, null, null, 'Fever since last night', 'approved'], [3, 'hours', 17, 17, '14:00', '16:30', 'Bank work, back before the review', 'pending'], [2, 'leave', 24, 25, null, null, 'Family wedding in Sylhet', 'pending']].map(([member_id, kind, s, e, from_time, to_time, reason, status], i) => ({ off_id: i + 1, member_id, kind, start_date: day(s), end_date: day(e), from_time, to_time, reason, status, reply: null }));
 const mineOn = () => sessions.find(s => s.member_id === 1 && !s.ended_at);
-const history = [], covers = new Map(), DB = { members, brands, project_types: types, projects, request_links: links, project_requests: requests, work_hours: hours, work_sessions: sessions, time_off: off };
+const history = [], covers = new Map(), faces = new Map(), DB = { members, brands, project_types: types, projects, request_links: links, project_requests: requests, work_hours: hours, work_sessions: sessions, time_off: off };
 const log = (p, old_status, n) => history.push({ project_id: p.project_id, member_id: p.assigned_to, changed_by: 1, old_status, new_status: p.status, changed_at: (n ? day(n) : api.today()) + 'T06:00:00Z' });
 const copy = x => structuredClone(x), fail = m => { throw new Error(m); };
 const next = (list, key) => Math.max(0, ...list.map(x => x[key])) + 1;
@@ -51,6 +51,8 @@ export const api = {
   login: async () => {}, logout: async () => {}, newPassword: async () => fail('This works once the real board is set up.'), me: async () => 1,
   load: async () => copy({ members, brands, types, projects, requests, links, hours, sessions, off, moves: history.filter(h => h.changed_at.startsWith(day(14))) }),
   covers: async ids => ids.filter(i => covers.has(i)).map(i => ({ project_id: i, image: covers.get(i) })),
+  faces: async () => [...faces].map(([member_id, image]) => ({ member_id, image })),
+  setFace: async (id, image) => { faces.set(id, image); },
   history: async id => copy(history.filter(h => h.project_id === id)),
   add: async (t, row) => { if (t === 'projects') return copy(newProject(row)); const key = { brands: 'brand_id', request_links: 'link_id' }[t], r = { is_active: true, ...row, [key]: next(DB[t], key) }; if (t === 'request_links') r.token = 'de3' + r.link_id; DB[t].push(r); return copy(r); },
   edit: async (t, key, id, row) => { const r = DB[t].find(x => x[key] === id); if (t === 'projects') check({ ...r, ...row }); return copy(Object.assign(r, row)); },

@@ -34,6 +34,7 @@ const { chromium } = require('playwright');
   await A.click('dialog [data-do=close]'); ok('no sideways scroll on a phone', await A.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   ok('server refuses a member who tries to edit', await A.evaluate(async () => { const { api } = await import('/js/api.js'); try { await api.edit('projects', 'project_id', 1, { title: 'hacked' }); return false; } catch { return true; } }));
   ok('server hides requests and history from a member', await A.evaluate(async () => { const { api } = await import('/js/api.js'); const d = await api.load(true), x = await api.backup(); return d.requests.length + d.links.length + x.change_history.length === 0; }));
+  await A.click('a[href="#team"]'); const [fc2] = await Promise.all([A.waitForEvent('filechooser'), A.click('[data-do=face]')]); await fc2.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: png }); ok('member sets their own picture', await A.waitForSelector('.face.lg[style*="data:image/jpeg"]').then(() => true, () => false));
   // the lead sees it, drags a card
   await L.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await nav(L, 'Board');
   ok('lead sees the member\'s change by itself', await L.waitForSelector('[data-status=review] .card:has-text("Mid one")').then(() => true, () => false));

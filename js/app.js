@@ -8,7 +8,7 @@ const app = document.getElementById('app'), dlg = document.getElementById('dlg')
 const VIEW = { ...WINDOWS, ...TIME_WINDOWS };
 const PAGES = ['today', 'overview', 'board', 'calendar', 'tasks', 'requests', 'reports', 'team'];
 const today = () => api.today();
-const S = { me: null, page: 'today', now: () => api.now(), today: today(), month: today().slice(0, 7), who: 'all', brand: 'all', open: new Set(), covers: new Map(), asked: new Set(), base: location.href.split('#')[0], rep: { kind: 'week' } };
+const S = { me: null, page: 'today', now: () => api.now(), today: today(), month: today().slice(0, 7), who: 'all', brand: 'all', open: new Set(), covers: new Map(), faces: new Map(), asked: new Set(), base: location.href.split('#')[0], rep: { kind: 'week' } };
 let win = null, form = null, typing = false, shown = '';
 
 // Drawing ---------------------------------------------------------------
@@ -23,6 +23,15 @@ function draw(enter) {
   S.dealt = null;
   typing = false;
   getCovers();
+  getFaces();
+}
+async function getFaces() {
+  if (S.facesAsked) return;
+  S.facesAsked = true;
+  try {
+    (await api.faces()).forEach(r => S.faces.set(r.member_id, r.image));
+    if (S.faces.size && !typing) { draw(); redrawWindow(); }
+  } catch { S.facesAsked = false; }
 }
 async function getCovers() {
   const ids = live(S).filter(p => p.start_date.startsWith(S.month) || p.status !== 'completed').map(p => p.project_id).filter(i => !S.asked.has(i));
@@ -112,6 +121,14 @@ function download(name, text, type) {
 }
 
 // Buttons: data-do="name" runs the action with that name -------------------
+// Opens the phone's or computer's file picker, then saves the picture
+const pickPicture = save => new Promise(done => {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+  input.oncancel = () => done();
+  input.onchange = async () => { try { if (input.files[0]) { await save(input.files[0]); draw(); redrawWindow(); toast('Picture saved'); } } catch (e) { problem(e); } done(); };
+  input.click();
+  setTimeout(done, 1000);
+});
 const ACTIONS = {
   close: closeWindow,
   project: (id, b) => openProject(id, b),
@@ -127,13 +144,8 @@ const ACTIONS = {
   remove: id => openWindow('sure', id),
   reallyRemove: async id => { await api.edit('projects', 'project_id', +id, { is_archived: true }); closeWindow(); await refresh(); toast('Removed. You can bring it back from the Team page.'); },
   restore: async id => { await api.edit('projects', 'project_id', +id, { is_archived: false }); await refresh(); toast('The project is back on the board'); },
-  picture: id => new Promise(done => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
-    input.oncancel = () => done();
-    input.onchange = async () => { try { if (input.files[0]) { const image = await smallPicture(input.files[0]); await api.setCover(+id, image); S.covers.set(+id, image); S.asked.add(+id); draw(); redrawWindow(); toast('Picture saved'); } } catch (e) { problem(e); } done(); };
-    input.click();
-    setTimeout(done, 1000);
-  }),
+  picture: id => pickPicture(async f => { const image = await smallPicture(f); await api.setCover(+id, image); S.covers.set(+id, image); S.asked.add(+id); }),
+  face: id => pickPicture(async f => { const image = await smallPicture(f, 240, 240, 55000); await api.setFace(+id, image); S.faces.set(+id, image); }),
   editBrand: (id, b) => openWindow('brand', id, b),
   hideBrand: async id => { const b = S.data.brands.find(x => x.brand_id === +id); await api.edit('brands', 'brand_id', +id, { is_active: !b.is_active }); if (S.brand === +id) S.brand = 'all'; closeWindow(); await refresh(); },
   addPerson: (id, b) => openWindow('person', null, b),
@@ -164,7 +176,7 @@ const ACTIONS = {
     download(`report-${r.from}-to-${r.to}.csv`, '\ufeff' + [['Name', 'New', 'Completed', 'Sent for review', 'Revisions', 'Late now', 'On time %', 'Hours worked', 'Days worked', 'Leave days', 'Sick days', 'Hours out'], ...r.rows.map(x => { const t = r.time.find(y => y.member_id === x.member_id) || {}; return [x.full_name, x.new_projects, x.completed, x.sent_for_review, x.revisions, x.late_now, x.on_time, t.minutes == null ? '' : (t.minutes / 60).toFixed(1), t.days_worked, t.leave_days, t.sick_days, t.hours_out]; })].map(l => l.map(safe).join(',')).join('\r\n'), 'text/csv');
   },
   backup: async () => { download(`team-board-backup-${S.today}.json`, JSON.stringify(await api.backup(), null, 1), 'application/json'); toast('Backup downloaded. Keep it in your Google Drive.'); },
-  logout: async () => { await api.logout(); S.me = null; S.data = null; S.covers.clear(); S.asked.clear(); closeWindow(); app.innerHTML = login(!LIVE); },
+  logout: async () => { await api.logout(); S.me = null; S.data = null; S.covers.clear(); S.faces.clear(); S.facesAsked = false; S.asked.clear(); closeWindow(); app.innerHTML = login(!LIVE); },
   again: () => start(),
 };
 function reportText() {

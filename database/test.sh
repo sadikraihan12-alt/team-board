@@ -12,7 +12,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public, auth, extensions to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated; alter default privileges in schema public grant all on functions to anon, authenticated;
 S
-for f in 01_schema 02_logic 03_security 04_time; do $Q -1 -f "$D/$f.sql"; done
+for f in 01_schema 02_logic 03_security 04_time 05_photos; do $Q -1 -f "$D/$f.sql"; done
 $Q <<'S'
 insert into auth.users select ('00000000-0000-0000-0000-00000000000'||i)::uuid, 'user'||i||'@team-board.local' from generate_series(1,5) i;
 insert into members (auth_id,user_id,full_name,is_lead,is_active) values ('00000000-0000-0000-0000-000000000001','lead','Lead One',true,true),('00000000-0000-0000-0000-000000000002','ana','Ana Two',false,true),('00000000-0000-0000-0000-000000000003','left','Left Three',false,false);
@@ -107,5 +107,9 @@ no "member cannot cancel others' tickets" ana "select cancel_time_off((select ma
 no "member cannot change hours" ana "select set_hours(2,5,true,'09:00','18:00')" "Only the lead"
 is "lead sets a day off" lead "select set_hours(2,5,true,'09:00','18:00'); select set_hours(2,5,true,'10:00','18:00'); select is_off||start_time::text from work_hours" "true10:00:00"
 is "stranger sees no hours" stranger "select count(*) from work_hours" 0
+is "member sets own photo" ana "insert into member_photos values (2,'data:image/jpeg;base64,AAAA') returning member_id" 2
+no "member cannot set others' photo" ana "insert into member_photos values (1,'data:image/jpeg;base64,AAAA')" "row-level security"
+is "stranger sees no photos" stranger "select count(*) from member_photos" 0
+no "no login: cannot see photos" anon "select * from member_photos" "permission denied"
 no "times are never deleted" owner "delete from work_sessions" "never deleted"
 exit $F
