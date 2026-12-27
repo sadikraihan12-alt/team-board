@@ -1,8 +1,9 @@
 // What every page looks like. These functions only read the state S and return HTML; they change nothing.
-import { html, STATUS, PRIORITY, urgentFirst, addDays, daysBetween, short, long, weekday, monthName, monthDays, satColumn, dhakaDate, count } from './util.js';
+import { html, STATUS, PRIORITY, urgentFirst, addDays, daysBetween, short, long, weekday, monthName, monthDays, satColumn, dhakaDate, count, hm } from './util.js';
+import { todayPage, waiting } from './today.js';
 
 const WEEK = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-const by = (list, key, id) => list.find(x => x[key] === id);
+export const by = (list, key, id) => list.find(x => x[key] === id);
 export const brandOf = (S, p) => by(S.data.brands, 'brand_id', p.brand_id)?.brand_name || 'Unknown brand';
 export const typeOf = (S, p) => by(S.data.types, 'type_id', p.type_id)?.type_name || 'Other';
 export const personOf = (S, id) => by(S.data.members, 'member_id', id)?.full_name || 'Nobody yet';
@@ -13,7 +14,7 @@ const chosen = S => live(S).filter(p => (S.who === 'all' || p.assigned_to === S.
 export const inMonth = S => chosen(S).filter(p => p.start_date.startsWith(S.month));
 // This month's board also keeps unfinished work from earlier months, so nothing is forgotten
 const onBoard = S => chosen(S).filter(p => p.start_date.startsWith(S.month) || (S.month === S.today.slice(0, 7) && p.start_date < S.month && p.status !== 'completed'));
-const active = list => list.filter(x => x.is_active);
+export const active = list => list.filter(x => x.is_active);
 
 // A project's picture, or its brand colour and first letters when there is none
 const pic = (S, p, c = '') => {
@@ -58,15 +59,16 @@ const brandName = S => S.brand === 'all' ? 'All brands' : by(S.data.brands, 'bra
 
 export const layout = (S, demo) => {
   const wait = S.data.requests.filter(r => r.status === 'pending').length;
-  const pages = ['overview', 'board', 'calendar', 'tasks', ...(S.me.is_lead ? ['requests'] : []), 'reports'];
+  const pages = ['today', 'overview', 'board', 'calendar', 'tasks', ...(S.me.is_lead ? ['requests'] : []), 'reports'];
   return html`${demo && html`<div class="demo">Demo with sample projects. Nothing here is saved.</div>`}
-  <header class="top"><span class="w">Team board</span><nav class="g pill menu" data-keep="nav">${pages.map(p => html`<a href="#${p}" class="${S.page === p ? 'on' : ''}" ${S.page === p ? html`aria-current="page"` : ''}>${p[0].toUpperCase() + p.slice(1)}${p === 'requests' && wait > 0 && html`<b>${wait}</b>`}</a>`)}</nav>
+  <header class="top"><span class="w">Team board</span><nav class="g pill menu" data-keep="nav">${pages.map(p => html`<a href="#${p}" class="${S.page === p ? 'on' : ''}" ${S.page === p ? html`aria-current="page"` : ''}>${p[0].toUpperCase() + p.slice(1)}${p === 'requests' && wait > 0 && html`<b>${wait}</b>`}${p === 'today' && waiting(S).length > 0 && html`<b>${waiting(S).length}</b>`}</a>`)}</nav>
   <div><a class="btn sm ln" href="#team">${S.me.is_lead ? 'Team' : 'Account'}</a>${S.me.is_lead && html`<button class="btn sm or" data-do="new">New project</button>`}</div></header>
   ${PAGES[S.page](S)}
-  ${!['requests', 'team'].includes(S.page) && html`<div class="dockb"><div class="g pill menu dock" data-keep="dock"><button class="${S.brand === 'all' ? 'on' : ''}" aria-pressed="${S.brand === 'all'}" data-do="brand" data-id="all">All brands</button>${active(S.data.brands).map(b => html`<button class="${S.brand === b.brand_id ? 'on' : ''}" aria-pressed="${S.brand === b.brand_id}" data-do="brand" data-id="${b.brand_id}">${b.brand_name}</button>`)}${S.me.is_lead && html`<button class="add" data-do="editBrand" aria-label="Add a brand">+</button>`}</div></div>`}`;
+  ${!['today', 'requests', 'team'].includes(S.page) && html`<div class="dockb"><div class="g pill menu dock" data-keep="dock"><button class="${S.brand === 'all' ? 'on' : ''}" aria-pressed="${S.brand === 'all'}" data-do="brand" data-id="all">All brands</button>${active(S.data.brands).map(b => html`<button class="${S.brand === b.brand_id ? 'on' : ''}" aria-pressed="${S.brand === b.brand_id}" data-do="brand" data-id="${b.brand_id}">${b.brand_name}</button>`)}${S.me.is_lead && html`<button class="add" data-do="editBrand" aria-label="Add a brand">+</button>`}</div></div>`}`;
 };
 
 const PAGES = {
+  today: todayPage,
   overview(S) {
     const list = inMonth(S), now = onBoard(S), open = now.filter(p => p.status !== 'completed' && p.due_date).sort((a, b) => a.due_date.localeCompare(b.due_date));
     const next = open.find(p => p.due_date >= S.today), late = open.filter(p => isLate(S, p));
@@ -104,7 +106,7 @@ const PAGES = {
     const rate = dated.length ? Math.round(100 * dated.filter(p => p.completed_on <= p.due_date).length / dated.length) + '%' : '–';
     return html`<div class="hd"><div><div class="mon"><h1>Reports</h1><div><button class="arr" data-do="rep" data-id="-1" aria-label="Before">←</button><button class="arr" data-do="rep" data-id="1" aria-label="Next">→</button></div></div><p>${brandName(S)}, ${kind === 'week' ? `${short(from)} to ${short(to)}` : `${monthName(from.slice(0, 7))} ${from.slice(0, 4)}`}</p></div><div class="g pill menu">${[['week', 'Weekly'], ['month', 'Monthly']].map(([k, t]) => html`<button class="${kind === k ? 'on' : ''}" aria-pressed="${kind === k}" data-do="repKind" data-id="${k}">${t}</button>`)}</div></div><main>
     ${!rows ? html`<p class="wait">Counting…</p>` : html`<div class="g sums">${[[all.filter(p => inside(p.start_date)).length, 'new projects'], [done.length, 'completed'], [rate, 'on time'], [sum('sent_for_review'), 'sent for review'], [sum('revisions'), 'revisions'], [all.filter(p => isLate(S, p)).length, 'late now']].map(([n, t], i) => html`<div><b class="w ${i === 5 && n ? 'hot' : ''}">${n}</b><span>${t}</span></div>`)}</div>
-    <h2 class="sec">Each person</h2><div class="pp">${rows.map((r, i) => { const l = reportWork(S, r.member_id); return html`<section class="g" style="--i:${i}"><h2>${r.full_name}</h2><div class="f">${[[r.new_projects, 'new'], [r.completed, 'completed'], [r.sent_for_review, 'for review'], [r.revisions, r.revisions === 1 ? 'revision' : 'revisions'], [r.late_now, 'late'], ...(r.on_time == null ? [] : [[r.on_time + '%', 'on time']])].map(([n, t]) => html`<span><b>${n}</b>${t}</span>`)}</div>${l.length ? l.map(p => html`<button class="at" data-do="project" data-id="${p.project_id}">${pic(S, p)}<b>${p.title}</b>${tag(p.status)}</button>`) : html`<p>No work in this period.</p>`}</section>`; })}
+    <h2 class="sec">Each person</h2><div class="pp">${rows.map((r, i) => { const l = reportWork(S, r.member_id); return html`<section class="g" style="--i:${i}"><h2>${r.full_name}</h2><div class="f">${[[r.new_projects, 'new'], [r.completed, 'completed'], [r.sent_for_review, 'for review'], [r.revisions, r.revisions === 1 ? 'revision' : 'revisions'], [r.late_now, 'late'], ...(r.on_time == null ? [] : [[r.on_time + '%', 'on time']])].map(([n, t]) => html`<span><b>${n}</b>${t}</span>`)}</div>${timeLine(S, r.member_id) && html`<p class="tl">${timeLine(S, r.member_id)}</p>`}${l.length ? l.map(p => html`<button class="at" data-do="project" data-id="${p.project_id}">${pic(S, p)}<b>${p.title}</b>${tag(p.status)}</button>`) : html`<p>No work in this period.</p>`}</section>`; })}
     <section class="g dark"><h2>Share this report</h2><p>Copy it as text for your group, or download it for Excel.</p><div class="rowb"><button class="btn or" data-do="copyReport">Copy report</button><button class="btn ln" data-do="csv">Download</button></div></section></div>`}</main>`;
   },
   team(S) {
@@ -117,12 +119,18 @@ const PAGES = {
     <section class="g box"><h2>Change your password</h2><form data-form="password"><label>Password now<input type="password" name="old" autocomplete="current-password" required></label><label>New password<input type="password" name="new" autocomplete="new-password" minlength="8" required></label><p class="err" role="alert"></p><button class="btn bk full">Change password</button></form></section></div></main>`;
   },
 };
+// Hours and time off in the report. Hours belong to a person, not to a brand, so they show only for all brands
+export const timeLine = (S, id) => {
+  const t = S.brand === 'all' && S.rep.time?.find(x => x.member_id === id);
+  if (!t) return '';
+  return [`${hm(t.minutes)} worked on ${count(+t.days_worked, 'day')}`, +t.leave_days && `${count(+t.leave_days, 'day')} of leave`, +t.sick_days && `${count(+t.sick_days, 'sick day')}`, +t.hours_out && `${+t.hours_out}h out`].filter(Boolean).join(', ');
+};
 // Work that belongs in one person's report: finished in the period, or open by its end
 export const reportWork = (S, id) => chosen(S).filter(p => p.assigned_to === id && (p.completed_on ? p.completed_on >= S.rep.from && p.completed_on <= S.rep.to : p.start_date <= S.rep.to)).sort(urgentFirst);
 
-const options = (list, now) => list.map(([v, t]) => html`<option value="${v}" ${v === now ? html`selected` : ''}>${t}</option>`);
+export const options = (list, now) => list.map(([v, t]) => html`<option value="${v}" ${v === now ? html`selected` : ''}>${t}</option>`);
 const priorities = Object.entries(PRIORITY);
-const top = (title, sub) => html`<div class="dh"><div><h2 id="dt">${title}</h2>${sub && html`<p>${sub}</p>`}</div><button type="button" class="btn sm bk" data-do="close">Close</button></div>`;
+export const top = (title, sub) => html`<div class="dh"><div><h2 id="dt">${title}</h2>${sub && html`<p>${sub}</p>`}</div><button type="button" class="btn sm bk" data-do="close">Close</button></div>`;
 
 export const requestBody = (S, r) => html`<span>Sent by ${r.requested_by}${by(S.data.links, 'link_id', r.link_id) && html` with the ${by(S.data.links, 'link_id', r.link_id).department} link`}, ${short(dhakaDate(new Date(r.sent_at)))}</span><h2>${r.title}</h2><p class="long">${r.details}</p>${r.file_link && html`<a class="btn sm ln" href="${r.file_link}" target="_blank" rel="noopener noreferrer">Open their link</a>`}
 <div class="fx"><div><span>Brand</span><b>${brandOf(S, r)}</b></div><div><span>Type</span><b>${typeOf(S, r)}</b></div><div><span>Priority</span><b>${PRIORITY[r.priority]}</b></div></div>
@@ -163,7 +171,7 @@ export const WINDOWS = {
   },
   person(S, id) {
     const m = by(S.data.members, 'member_id', +id);
-    return html`${top(m ? 'Edit person' : 'Add a person', m ? `User ID ${m.user_id}` : '')}${!m && html`<p>First make the login in Supabase: Authentication, Users, Add user. Use <b>userid@team-board.local</b> as the email and choose a password. Then fill in the same user ID here.</p>`}<form data-form="person" data-id="${id || ''}">${!m && html`<label>User ID<input name="user_id" pattern="[a-z0-9_.]{3,30}" title="3 to 30 small letters, numbers, dots or _" autocapitalize="none" autocomplete="off" required></label>`}<label>Name<input name="full_name" maxlength="80" value="${m?.full_name}" required></label><label>Job<input name="job_title" maxlength="60" value="${m?.job_title}" placeholder="Video editor"></label><p class="err" role="alert"></p><button class="btn or full">${m ? 'Save' : 'Add person'}</button>${m && !m.is_lead && html`<button type="button" class="btn ln full" data-do="stopPerson" data-id="${id}">${m.is_active ? 'Remove from the team' : 'Bring back to the team'}</button>`}</form>`;
+    return html`${top(m ? 'Edit person' : 'Add a person', m ? `User ID ${m.user_id}` : '')}${!m && html`<p>First make the login in Supabase: Authentication, Users, Add user. Use <b>userid@team-board.local</b> as the email and choose a password. Then fill in the same user ID here.</p>`}<form data-form="person" data-id="${id || ''}">${!m && html`<label>User ID<input name="user_id" pattern="[a-z0-9_.]{3,30}" title="3 to 30 small letters, numbers, dots or _" autocapitalize="none" autocomplete="off" required></label>`}<label>Name<input name="full_name" maxlength="80" value="${m?.full_name}" required></label><label>Job<input name="job_title" maxlength="60" value="${m?.job_title}" placeholder="Video editor"></label><p class="err" role="alert"></p><button class="btn or full">${m ? 'Save' : 'Add person'}</button>${m && html`<button type="button" class="btn ln full" data-do="setHours" data-id="${id}">Weekly hours</button>`}${m && !m.is_lead && html`<button type="button" class="btn ln full" data-do="stopPerson" data-id="${id}">${m.is_active ? 'Remove from the team' : 'Bring back to the team'}</button>`}</form>`;
   },
   link: () => html`${top('New request link', 'Make one for each department, so you know who is asking')}<form data-form="link"><label>Department<input name="department" maxlength="60" placeholder="Sales" required></label><p class="err" role="alert"></p><button class="btn or full">Make link</button></form>`,
   decline: (S, id) => html`${top('Decline this request?')}<form data-form="decline" data-id="${id}"><label>Reason (only your side can see it)<textarea name="reply" maxlength="500"></textarea></label><p class="err" role="alert"></p><button class="btn bk full">Decline request</button></form>`,

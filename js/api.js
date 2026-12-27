@@ -22,13 +22,14 @@ const plain = e => {
 async function all(table, order, filter = q => q) {
   const rows = [];
   for (;;) {
-    const part = read(await filter(sb.from(table).select('*')).order(order).range(rows.length, rows.length + 999));
+    const part = read(await filter(sb.from(table).select('*')).order(order.split(',')[0]).order(order.split(',')[1] || order).range(rows.length, rows.length + 999));
     rows.push(...part);
     if (part.length < 1000) return rows;
   }
 }
 
 const real = {
+  now: () => new Date(),
   today: () => dhakaDate(new Date()),
   async login(id, password) { read(await sb.auth.signInWithPassword({ email: id.trim().toLowerCase() + MAIL, password })); },
   async logout() { await sb.auth.signOut({ scope: 'local' }); },
@@ -42,10 +43,11 @@ const real = {
     return data.session ? read(await sb.rpc('my_member_id')) || 0 : null;
   },
   async load(lead) {
-    const none = Promise.resolve([]);
-    const [members, brands, types, projects, requests, links] = await Promise.all([all('members', 'member_id'), all('brands', 'brand_id'), all('project_types', 'type_id'), all('projects', 'project_id'),
-      lead ? all('project_requests', 'request_id') : none, lead ? all('request_links', 'link_id') : none]);
-    return { members, brands, types, projects, requests, links };
+    const none = Promise.resolve([]), ago = n => new Date(Date.now() - n * 864e5).toISOString();
+    const [members, brands, types, projects, requests, links, hours, sessions, off, moves] = await Promise.all([all('members', 'member_id'), all('brands', 'brand_id'), all('project_types', 'type_id'), all('projects', 'project_id'),
+      lead ? all('project_requests', 'request_id') : none, lead ? all('request_links', 'link_id') : none,
+      all('work_hours', 'member_id,weekday'), all('work_sessions', 'session_id', q => q.or(`started_at.gte.${ago(35)},ended_at.is.null`)), all('time_off', 'off_id'), all('status_history', 'history_id', q => q.gte('changed_at', ago(2)))]);
+    return { members, brands, types, projects, requests, links, hours, sessions, off, moves };
   },
   covers: ids => ids.length ? all('project_covers', 'project_id', q => q.in('project_id', ids)) : Promise.resolve([]),
   history: id => all('status_history', 'history_id', q => q.eq('project_id', id)),
@@ -59,7 +61,7 @@ const real = {
   async call(name, args) { return read(await sb.rpc(name, args)); },
   async backup() {
     const out = { made_at: new Date().toISOString() };
-    for (const [t, k] of [['members', 'member_id'], ['brands', 'brand_id'], ['project_types', 'type_id'], ['projects', 'project_id'], ['project_covers', 'project_id'], ['status_history', 'history_id'], ['request_links', 'link_id'], ['project_requests', 'request_id'], ['change_history', 'change_id']]) out[t] = await all(t, k);
+    for (const [t, k] of [['members', 'member_id'], ['brands', 'brand_id'], ['project_types', 'type_id'], ['projects', 'project_id'], ['project_covers', 'project_id'], ['status_history', 'history_id'], ['request_links', 'link_id'], ['project_requests', 'request_id'], ['work_hours', 'member_id'], ['work_sessions', 'session_id'], ['time_off', 'off_id'], ['change_history', 'change_id']]) out[t] = await all(t, k);
     return out;
   },
 };

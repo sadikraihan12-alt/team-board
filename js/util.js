@@ -27,6 +27,12 @@ export const satColumn = iso => (D(iso).getUTCDay() + 1) % 7;               // t
 export const dhakaDate = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(t);
 export const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
+// Clock times, always shown in Dhaka time
+export const clock = t => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+export const at = (day, time) => new Date(`${day}T${time.slice(0, 5)}:00+06:00`);
+export const hm = min => { const m = Math.max(0, Math.floor(min)); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'; };
+export const ticking = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
+
 // Makes a small 640 x 400 JPEG from any picture, so the database stays light
 export async function smallPicture(file) {
   const img = new Image(), url = URL.createObjectURL(file);

@@ -9,7 +9,13 @@ const projects = [['Temple route film', 1, 4, 2, 'Lead', 2, 7, 'high', 'complete
 const links = [{ link_id: 1, department: 'Sales', token: 'de30', is_active: true }];
 const ask = (request_id, requested_by, title, details, brand_id, type_id, s, d, priority) => ({ request_id, link_id: 1, requested_by, title, details, brand_id, type_id, start_date: day(s), due_date: day(d), priority, file_link: null, status: 'pending', project_id: null, sent_at: day(14) + 'T05:00:00Z' });
 const requests = [ask(1, 'Karim, Sales', 'Eid island escape reel', 'A 20 second reel for the Eid family package. Show the villas first, then the price. The offer goes live on 23 January.', 1, 1, 16, 22, 'high'), ask(2, 'Lina, Sales', 'New branch walk-through', 'A short walk through the new branch, from the front door to the desk.', 2, 3, 20, 27, 'mid')];
-const history = [], covers = new Map(), DB = { members, brands, project_types: types, projects, request_links: links, project_requests: requests };
+// Work times and time off, so the Today page has something to show
+const clockAt = (d, t) => new Date(`${day(d)}T${t}:00+06:00`).toISOString(), opened = Date.now(), nowIs = () => new Date(+new Date(clockAt(14, '11:24')) + Date.now() - opened);
+const sessions = [[1, 9, '09:02', '13:04'], [1, 9, '14:01', '18:10'], [1, 11, '09:10', '17:58'], [1, 13, '08:58', '18:05'], [2, 13, '09:05', '18:00'], [3, 13, '09:20', '17:40'], [1, 14, '09:03', '11:05'], [2, 14, '09:01'], [3, 14, '09:17'], [5, 14, '08:55']].map(([member_id, d, a, b], i) => ({ session_id: i + 1, member_id, started_at: clockAt(d, a), ended_at: b ? clockAt(d, b) : null, done: b === '11:05' ? 'Reviewed the island reel' : null, by_hand: false }));
+const hours = [0, 4].map(weekday => ({ member_id: 6, weekday, is_off: true, start_time: '09:00', end_time: '18:00' }));
+const off = [[4, 'sick', 14, 14, null, null, 'Fever since last night', 'approved'], [3, 'hours', 17, 17, '14:00', '16:30', 'Bank work, back before the review', 'pending'], [2, 'leave', 24, 25, null, null, 'Family wedding in Sylhet', 'pending']].map(([member_id, kind, s, e, from_time, to_time, reason, status], i) => ({ off_id: i + 1, member_id, kind, start_date: day(s), end_date: day(e), from_time, to_time, reason, status, reply: null }));
+const mineOn = () => sessions.find(s => s.member_id === 1 && !s.ended_at);
+const history = [], covers = new Map(), DB = { members, brands, project_types: types, projects, request_links: links, project_requests: requests, work_hours: hours, work_sessions: sessions, time_off: off };
 const log = (p, old_status, n) => history.push({ project_id: p.project_id, member_id: p.assigned_to, changed_by: 1, old_status, new_status: p.status, changed_at: (n ? day(n) : api.today()) + 'T06:00:00Z' });
 const copy = x => structuredClone(x), fail = m => { throw new Error(m); };
 const next = (list, key) => Math.max(0, ...list.map(x => x[key])) + 1;
@@ -22,6 +28,17 @@ const calls = {
   send_request: a => { check({ start_date: a.p_start, due_date: a.p_due }); requests.push({ request_id: next(requests, 'request_id'), link_id: links.find(l => l.token === a.p_token).link_id, requested_by: a.p_requested_by, title: a.p_title, details: a.p_details, brand_id: a.p_brand, type_id: a.p_type, start_date: a.p_start, due_date: a.p_due, priority: a.p_priority, file_link: a.p_link || null, status: 'pending', project_id: null, sent_at: api.today() + 'T06:00:00Z' }); },
   approve_request: a => { const r = requests.find(x => x.request_id === a.p_request); const p = newProject({ title: r.title, brand_id: r.brand_id, type_id: r.type_id, assigned_to: a.p_assigned_to, assigned_by: r.requested_by, start_date: a.p_start || r.start_date, due_date: a.p_due || r.due_date, priority: a.p_priority || r.priority, file_link: r.file_link, notes: r.details }); Object.assign(r, { status: 'approved', project_id: p.project_id }); return p.project_id; },
   decline_request: a => Object.assign(requests.find(x => x.request_id === a.p_request), { status: 'declined', reply: a.p_reply }),
+  start_work: () => { mineOn() && fail('Your timer is already running.'); sessions.push({ session_id: next(sessions, 'session_id'), member_id: 1, started_at: api.now().toISOString(), ended_at: null, done: null, by_hand: false }); },
+  stop_work: a => { Object.assign(mineOn() || fail('Your timer is not running.'), { ended_at: api.now().toISOString(), done: a.p_done }); },
+  fix_work: a => { Object.assign(sessions.find(s => s.session_id === a.p_session), { started_at: a.p_start, ended_at: a.p_end, by_hand: true }); },
+  set_hours: a => { const h = { member_id: a.p_member, weekday: a.p_weekday, is_off: a.p_off, start_time: a.p_start, end_time: a.p_end }, i = hours.findIndex(x => x.member_id === h.member_id && x.weekday === h.weekday); if (i < 0) hours.push(h); else hours[i] = h; },
+  ask_time_off: a => { off.push({ off_id: next(off, 'off_id'), member_id: 1, kind: a.p_kind, start_date: a.p_start, end_date: a.p_end, from_time: a.p_from, to_time: a.p_to, reason: a.p_reason, status: 'approved', reply: null }); },
+  cancel_time_off: a => { off.find(o => o.off_id === a.p_off).status = 'cancelled'; },
+  answer_time_off: a => { Object.assign(off.find(o => o.off_id === a.p_off), { status: a.p_yes ? 'approved' : 'declined', reply: a.p_reply }); },
+  time_report: a => members.map(m => {
+    const l = sessions.filter(s => s.member_id === m.member_id && s.started_at.slice(0, 10) >= a.p_from && s.started_at.slice(0, 10) <= a.p_to), days = k => off.filter(o => o.member_id === m.member_id && o.kind === k && o.status === 'approved' && o.start_date >= a.p_from && o.start_date <= a.p_to).length;
+    return { member_id: m.member_id, minutes: Math.round(l.reduce((n, s) => n + (new Date(s.ended_at || api.now()) - new Date(s.started_at)) / 6e4, 0)), days_worked: new Set(l.map(s => s.started_at.slice(0, 10))).size, leave_days: days('leave'), sick_days: days('sick'), hours_out: 0 };
+  }),
   add_member: a => { members.push({ member_id: next(members, 'member_id'), user_id: a.p_user_id, full_name: a.p_name, job_title: a.p_job_title, is_lead: false, is_active: true }); },
   team_report: a => members.filter(m => m.is_active).map(m => {
     const mine = projects.filter(p => p.assigned_to === m.member_id && !p.is_archived && (!a.p_brand || p.brand_id === a.p_brand)), inside = d => d && d >= a.p_from && d <= a.p_to;
@@ -30,9 +47,9 @@ const calls = {
   }),
 };
 export const api = {
-  today: () => day(14),
+  now: nowIs, today: () => day(14),
   login: async () => {}, logout: async () => {}, newPassword: async () => fail('This works once the real board is set up.'), me: async () => 1,
-  load: async () => copy({ members, brands, types, projects, requests, links }),
+  load: async () => copy({ members, brands, types, projects, requests, links, hours, sessions, off, moves: history.filter(h => h.changed_at.startsWith(day(14))) }),
   covers: async ids => ids.filter(i => covers.has(i)).map(i => ({ project_id: i, image: covers.get(i) })),
   history: async id => copy(history.filter(h => h.project_id === id)),
   add: async (t, row) => { if (t === 'projects') return copy(newProject(row)); const key = { brands: 'brand_id', request_links: 'link_id' }[t], r = { is_active: true, ...row, [key]: next(DB[t], key) }; if (t === 'request_links') r.token = 'de3' + r.link_id; DB[t].push(r); return copy(r); },

@@ -1,12 +1,14 @@
 // Runs the board: logging in, moving between pages, and what every button and form does
 import { api, LIVE } from './api.js';
-import { addDays, moveMonth, lastDay, satColumn, dhakaDate, smallPicture, STATUS, short, monthName, urgentFirst } from './util.js';
-import { layout, login, publicForm, sent, WINDOWS, reportWork, live, isLate, personOf } from './pages.js';
+import { addDays, moveMonth, lastDay, satColumn, dhakaDate, smallPicture, STATUS, short, monthName, at, ticking, hm } from './util.js';
+import { layout, login, publicForm, sent, WINDOWS, reportWork, live, isLate, personOf, timeLine } from './pages.js';
+import { TIME_WINDOWS, running } from './today.js';
 
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
-const PAGES = ['overview', 'board', 'calendar', 'tasks', 'requests', 'reports', 'team'];
+const VIEW = { ...WINDOWS, ...TIME_WINDOWS };
+const PAGES = ['today', 'overview', 'board', 'calendar', 'tasks', 'requests', 'reports', 'team'];
 const today = () => api.today();
-const S = { me: null, page: 'overview', today: today(), month: today().slice(0, 7), who: 'all', brand: 'all', open: new Set(), covers: new Map(), asked: new Set(), base: location.href.split('#')[0], rep: { kind: 'week' } };
+const S = { me: null, page: 'today', now: () => api.now(), today: today(), month: today().slice(0, 7), who: 'all', brand: 'all', open: new Set(), covers: new Map(), asked: new Set(), base: location.href.split('#')[0], rep: { kind: 'week' } };
 let win = null, form = null, typing = false, shown = '';
 
 // Drawing ---------------------------------------------------------------
@@ -44,7 +46,8 @@ async function getReport() {
   const key = [r.from, r.to, S.brand].join();
   if (r.key !== key) r.rows = null;
   r.key = key;
-  const rows = await api.call('team_report', { p_from: r.from, p_to: r.to, p_brand: S.brand === 'all' ? null : S.brand });
+  const [rows, time] = await Promise.all([api.call('team_report', { p_from: r.from, p_to: r.to, p_brand: S.brand === 'all' ? null : S.brand }), api.call('time_report', { p_from: r.from, p_to: r.to })]);
+  if (r.key === key) r.time = time;
   if (r.key === key) r.rows = S.who === 'all' ? rows : rows.filter(x => x.member_id === S.who);
 }
 async function showPage(enter = true) {
@@ -59,7 +62,7 @@ function openWindow(name, id, from, extra) {
   const was = dlg.open && !dlg.classList.contains('out');
   dlg.classList.remove('out');
   win = { name, id, extra };
-  dlg.innerHTML = WINDOWS[name](S, id, extra);
+  dlg.innerHTML = VIEW[name](S, id, extra);
   dlg.setAttribute('aria-labelledby', 'dt');
   if (!was) {
     const r = from?.getBoundingClientRect();
@@ -69,7 +72,7 @@ function openWindow(name, id, from, extra) {
   }
   dlg.scrollTop = 0;
 }
-function redrawWindow() { if (win && ['project', 'day'].includes(win.name)) { const y = dlg.scrollTop; dlg.innerHTML = WINDOWS[win.name](S, win.id); dlg.scrollTop = y; } }
+function redrawWindow() { if (win && ['project', 'day', 'times'].includes(win.name)) { const y = dlg.scrollTop; dlg.innerHTML = VIEW[win.name](S, win.id); dlg.scrollTop = y; } }
 function closeWindow() {
   if (!dlg.open || dlg.classList.contains('out')) return;
   win = null;
@@ -141,12 +144,24 @@ const ACTIONS = {
   newLink: (id, b) => openWindow('link', null, b),
   closeLink: async id => { await api.edit('request_links', 'link_id', +id, { is_active: false }); await refresh(); toast('This link no longer works'); },
   copyLink: token => copy(`${S.base}#r-${token}`, 'Link copied'),
+  // Today: the timer, the week and time off
+  startWork: async () => { await api.call('start_work', {}); await refresh(); toast('Timer started. Have a good day!'); },
+  stopWork: (id, b) => openWindow('stopWork', null, b),
+  askOff: (id, b) => openWindow('askOff', null, b),
+  off: (id, b) => openWindow('off', id, b),
+  noOff: async id => { await api.call('answer_time_off', { p_off: +id, p_yes: false, p_reply: dlg.querySelector('[name=reply]').value.trim() || null }); closeWindow(); await refresh(); toast('Ticket declined'); },
+  cancelOff: async id => { await api.call('cancel_time_off', { p_off: +id }); closeWindow(); await refresh(); toast('Ticket cancelled'); },
+  wkMove: id => { S.wkMove = Math.max(-4, (S.wkMove || 0) + +id); draw(); },
+  wkWho: id => { S.wk = +id; draw(); },
+  times: (id, b) => openWindow('times', id, b),
+  fixTime: id => openWindow('fixTime', id),
+  setHours: (id, b) => openWindow('setHours', id, b),
   rep: async id => { const r = S.rep, day = r.day || S.today; r.day = r.kind === 'week' ? addDays(day, 7 * id) : moveMonth(day.slice(0, 7), +id) + '-01'; await showPage(); },
   repKind: async id => { S.rep.kind = id; S.rep.day = null; await showPage(); },
   copyReport: () => copy(reportText(), 'Report copied'),
   csv: () => {
     const safe = v => `"${String(v ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`, r = S.rep;
-    download(`report-${r.from}-to-${r.to}.csv`, '\ufeff' + [['Name', 'New', 'Completed', 'Sent for review', 'Revisions', 'Late now', 'On time %'], ...r.rows.map(x => [x.full_name, x.new_projects, x.completed, x.sent_for_review, x.revisions, x.late_now, x.on_time])].map(l => l.map(safe).join(',')).join('\r\n'), 'text/csv');
+    download(`report-${r.from}-to-${r.to}.csv`, '\ufeff' + [['Name', 'New', 'Completed', 'Sent for review', 'Revisions', 'Late now', 'On time %', 'Hours worked', 'Days worked', 'Leave days', 'Sick days', 'Hours out'], ...r.rows.map(x => { const t = r.time.find(y => y.member_id === x.member_id) || {}; return [x.full_name, x.new_projects, x.completed, x.sent_for_review, x.revisions, x.late_now, x.on_time, t.minutes == null ? '' : (t.minutes / 60).toFixed(1), t.days_worked, t.leave_days, t.sick_days, t.hours_out]; })].map(l => l.map(safe).join(',')).join('\r\n'), 'text/csv');
   },
   backup: async () => { download(`team-board-backup-${S.today}.json`, JSON.stringify(await api.backup(), null, 1), 'application/json'); toast('Backup downloaded. Keep it in your Google Drive.'); },
   logout: async () => { await api.logout(); S.me = null; S.data = null; S.covers.clear(); S.asked.clear(); closeWindow(); app.innerHTML = login(!LIVE); },
@@ -155,7 +170,7 @@ const ACTIONS = {
 function reportText() {
   const r = S.rep, brand = S.brand === 'all' ? '' : ', ' + S.data.brands.find(b => b.brand_id === S.brand).brand_name;
   return [`${r.kind === 'week' ? 'Weekly report, ' + short(r.from) + ' to ' + short(r.to) : 'Monthly report, ' + monthName(r.from.slice(0, 7)) + ' ' + r.from.slice(0, 4)}${brand}`,
-    ...r.rows.map(x => [`\n${x.full_name}: ${x.new_projects} new, ${x.completed} completed, ${x.sent_for_review} for review, ${x.revisions} revisions, ${x.late_now} late${x.on_time == null ? '' : `, ${x.on_time}% on time`}`, ...reportWork(S, x.member_id).map(p => `- ${p.title}: ${STATUS[p.status]}${isLate(S, p) ? ', late' : ''}`)].join('\n'))].join('\n');
+    ...r.rows.map(x => [`\n${x.full_name}: ${x.new_projects} new, ${x.completed} completed, ${x.sent_for_review} for review, ${x.revisions} revisions, ${x.late_now} late${x.on_time == null ? '' : `, ${x.on_time}% on time`}`, ...(timeLine(S, x.member_id) ? [timeLine(S, x.member_id)] : []), ...reportWork(S, x.member_id).map(p => `- ${p.title}: ${STATUS[p.status]}${isLate(S, p) ? ', late' : ''}`)].join('\n'))].join('\n');
 }
 // Forms: data-form="name" ------------------------------------------------
 const FORMS = {
@@ -171,6 +186,18 @@ const FORMS = {
     toast(id ? 'Saved' : `Added to ${personOf(S, saved.assigned_to) === 'Nobody yet' ? 'the board' : personOf(S, saved.assigned_to)}`);
   },
   brand: async (v, id) => { const b = id ? await api.edit('brands', 'brand_id', +id, v) : await api.add('brands', v); if (!id) S.brand = b.brand_id; closeWindow(); await refresh(); toast(id ? 'Saved' : `${v.brand_name} has its own tab now`); },
+  stopWork: async v => { await api.call('stop_work', { p_done: v.done || null, p_end: v.end ? at(...v.end.split('T')).toISOString() : null }); closeWindow(); await refresh(); toast('Timer stopped. Well done!'); },
+  askOff: async v => {
+    const part = v.kind === 'hours';
+    if (part && (!v.from || !v.to)) throw new Error('Set the time you go out and the time you are back.');
+    if (part && v.to <= v.from) throw new Error('The time you are back must be after the time you go out.');
+    if (!part && v.end < v.start) throw new Error('The last day must be on or after the first day.');
+    await api.call('ask_time_off', { p_kind: v.kind, p_start: v.start, p_end: part ? v.start : v.end, p_from: part ? v.from : null, p_to: part ? v.to : null, p_reason: v.reason });
+    closeWindow(); await refresh(); toast(S.me.is_lead ? 'Saved' : 'Ticket sent to your lead');
+  },
+  answerOff: async (v, id) => { await api.call('answer_time_off', { p_off: +id, p_yes: true, p_reply: v.reply || null }); closeWindow(); await refresh(); toast('Time off approved'); },
+  fixTime: async (v, id) => { await api.call('fix_work', { p_session: +id, p_start: at(...v.start.split('T')).toISOString(), p_end: at(...v.end.split('T')).toISOString() }); closeWindow(); await refresh(); toast('Time corrected'); },
+  setHours: async (v, id) => { for (let d = 0; d < 7; d++) await api.call('set_hours', { p_member: +id, p_weekday: d, p_off: !v['on' + d], p_start: v['from' + d], p_end: v['to' + d] }); closeWindow(); await refresh(); toast('Weekly hours saved'); },
   person: async (v, id) => { if (id) await api.edit('members', 'member_id', +id, { full_name: v.full_name, job_title: v.job_title || null }); else await api.call('add_member', { p_user_id: v.user_id, p_name: v.full_name, p_job_title: v.job_title || null }); closeWindow(); await refresh(); toast(id ? 'Saved' : `${v.full_name} can log in now`); },
   link: async v => { await api.add('request_links', { department: v.department, created_by: S.me.member_id }); closeWindow(); await refresh(); toast('Link ready. Copy it and send it to them.'); },
   approve: async (v, id) => {
@@ -231,6 +258,15 @@ async function check() {
   } catch { /* no connection right now: keep what is on screen */ }
 }
 setInterval(check, 45000);
+// The running clock: only the numbers change, the page is not drawn again
+setInterval(() => {
+  const c = app.querySelector('[data-since]');
+  if (!c) return;
+  const ms = S.now() - new Date(c.dataset.since);
+  c.textContent = ticking(ms);
+  const t = app.querySelector('[data-total]');
+  if (t && running(S, S.me.member_id)) t.textContent = hm(+t.dataset.total + ms / 6e4);
+}, 1000);
 document.addEventListener('visibilitychange', check);
 
 // Starting ---------------------------------------------------------------
@@ -245,7 +281,7 @@ async function enter() {
   await go();
 }
 async function go() {
-  const want = location.hash.slice(1), page = PAGES.includes(want) && (want !== 'requests' || S.me.is_lead) ? want : 'overview';
+  const want = location.hash.slice(1), page = PAGES.includes(want) && (want !== 'requests' || S.me.is_lead) ? want : 'today';
   S.page = page;
   closeWindow();
   await showPage();

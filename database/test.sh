@@ -12,7 +12,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public, auth, extensions to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated; alter default privileges in schema public grant all on functions to anon, authenticated;
 S
-for f in 01_schema 02_logic 03_security; do $Q -1 -f "$D/$f.sql"; done
+for f in 01_schema 02_logic 03_security 04_time; do $Q -1 -f "$D/$f.sql"; done
 $Q <<'S'
 insert into auth.users select ('00000000-0000-0000-0000-00000000000'||i)::uuid, 'user'||i||'@team-board.local' from generate_series(1,5) i;
 insert into members (auth_id,user_id,full_name,is_lead,is_active) values ('00000000-0000-0000-0000-000000000001','lead','Lead One',true,true),('00000000-0000-0000-0000-000000000002','ana','Ana Two',false,true),('00000000-0000-0000-0000-000000000003','left','Left Three',false,false);
@@ -68,4 +68,42 @@ no "member cannot set others' picture" ana "insert into project_covers values (2
 no "only pictures accepted" lead "insert into project_covers values (2,'javascript:x')" "check constraint"
 is "stranger sees no pictures" stranger "select count(*) from project_covers" 0
 no "daily limit stops spam" anon "select $S" "limit for today"
+# Work time and time off
+no "no login: cannot start a timer" anon "select start_work()" "permission denied"
+no "no login: cannot read times" anon "select * from work_sessions" "permission denied"
+no "stranger cannot start a timer" stranger "select start_work()" "not allowed"
+is "member starts work" ana "select start_work()" 1
+no "only one timer at a time" ana "select start_work()" "already running"
+is "lead sees who is working" lead "select count(*) from work_sessions where ended_at is null" 1
+no "member cannot write times directly" ana "update work_sessions set started_at=now()-interval '5 hours'" "permission denied"
+no "finish time in the future refused" ana "select stop_work('x', now()+interval '1 hour')" "finish time must be"
+is "member stops work" ana "select stop_work('Eid reel'); select done||by_hand from work_sessions" "Eid reelfalse"
+no "cannot stop twice" ana "select stop_work()" "not running"
+$Q -c "insert into work_sessions (member_id,started_at) values (2, now()-interval '20 hours')"
+no "forgotten timer needs a finish time" ana "select stop_work()" "left running"
+no "finish time over 16 hours refused" ana "select stop_work(null, now()-interval '1 hour')" "within 16 hours"
+is "forgotten timer closed by hand" ana "select stop_work(null, now()-interval '12 hours'); select by_hand from work_sessions where session_id=2" t
+is "report counts 8 hours" lead "select minutes from time_report(current_date-3,current_date+1) where member_id=2" 480
+no "member cannot correct times" ana "select fix_work(2,now()-interval '9 hours',now())" "Only the lead"
+is "lead corrects a time" lead "select fix_work(2,now()-interval '20 hours',now()-interval '10 hours'); select minutes from time_report(current_date-3,current_date+1) where member_id=2" 600
+is "member asks for leave" ana "select ask_time_off('leave','2027-02-01','2027-02-03',null,null,'Family'); select status from time_off" pending
+no "same days twice refused" ana "select ask_time_off('sick','2027-02-03','2027-02-04',null,null,'Fever')" "already have a ticket"
+no "a reason is needed" ana "select ask_time_off('sick','2027-02-10','2027-02-10',null,null,'  ')" "check constraint"
+no "hours need a time block" ana "select ask_time_off('hours','2027-02-10','2027-02-10',null,null,'Bank')" "check constraint"
+no "time block must end later" ana "select ask_time_off('hours','2027-02-10','2027-02-10','15:00','14:00','Bank')" "check constraint"
+is "member out for some hours" ana "select ask_time_off('hours','2027-02-10','2027-02-10','14:00','16:30','Bank'); select count(*) from time_off" 2
+is "two blocks on one day are fine" ana "select ask_time_off('hours','2027-02-10','2027-02-10','16:30','17:00','Call'); select count(*) from time_off" 3
+no "member cannot approve time off" ana "select answer_time_off(1,true)" "Only the lead"
+is "lead approves time off" lead "select answer_time_off(1,true,'Enjoy'); select status||reply from time_off where off_id=1" approvedEnjoy
+no "cannot answer twice" lead "select answer_time_off(1,false)" "already answered"
+is "leave days are counted" lead "select leave_days from time_report('2027-02-02','2027-02-28') where member_id=2" 2
+is "member cancels a ticket" ana "select cancel_time_off((select max(off_id) from time_off)); select status from time_off order by off_id desc limit 1" cancelled
+is "lead's own ticket is approved at once" lead "select ask_time_off('leave','2027-02-01','2027-02-01',null,null,'Trip'); select status from time_off where member_id=1" approved
+is "member does not see others' tickets" ana "select count(*) from time_off where member_id<>2" 0
+is "member's report has only them" ana "select count(*) from time_report('2027-02-01','2027-02-28')" 1
+no "member cannot cancel others' tickets" ana "select cancel_time_off((select max(off_id)+1 from time_off))" "cannot be cancelled"
+no "member cannot change hours" ana "select set_hours(2,5,true,'09:00','18:00')" "Only the lead"
+is "lead sets a day off" lead "select set_hours(2,5,true,'09:00','18:00'); select set_hours(2,5,true,'10:00','18:00'); select is_off||start_time::text from work_hours" "true10:00:00"
+is "stranger sees no hours" stranger "select count(*) from work_hours" 0
+no "times are never deleted" owner "delete from work_sessions" "never deleted"
 exit $F
