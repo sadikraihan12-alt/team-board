@@ -178,6 +178,10 @@ const ACTIONS = {
     download(`report-${r.from}-to-${r.to}.csv`, '\ufeff' + [['Name', 'New', 'Completed', 'Sent for review', 'Revisions', 'Late now', 'On time %', 'Hours worked', 'Days worked', 'Leave days', 'Sick days', 'Hours out'], ...r.rows.map(x => { const t = r.time.find(y => y.member_id === x.member_id) || {}; return [x.full_name, x.new_projects, x.completed, x.sent_for_review, x.revisions, x.late_now, x.on_time, t.minutes == null ? '' : (t.minutes / 60).toFixed(1), t.days_worked, t.leave_days, t.sick_days, t.hours_out]; })].map(l => l.map(safe).join(',')).join('\r\n'), 'text/csv');
   },
   backup: async () => { download(`team-board-backup-${S.today}.json`, JSON.stringify(await api.backup(), null, 1), 'application/json'); toast('Backup downloaded. Keep it in your Google Drive.'); },
+  password: () => {
+    if (S.page !== 'team') location.hash = 'team';
+    let tries = 60; const go = () => { const old = app.querySelector('[name=old]'); if (old) { old.scrollIntoView({ block: 'center' }); old.focus({ preventScroll: true }); } else if (tries--) requestAnimationFrame(go); }; go();
+  },
   logout: async () => { await api.logout(); S.me = null; S.data = null; S.covers.clear(); S.faces.clear(); S.facesAsked = false; S.asked.clear(); closeWindow(); app.innerHTML = login(!LIVE); },
   again: () => start(),
 };
@@ -241,6 +245,8 @@ document.addEventListener('click', async e => {
   try { await ACTIONS[b.dataset.do](b.dataset.id, b); } catch (x) { problem(x); }
   b.disabled = false;
 });
+// Choosing something in your own menu closes it
+document.addEventListener('click', e => { if (e.target.closest('#me a, #me button')) app.querySelector('#me')?.hidePopover(); });
 document.addEventListener('submit', async e => {
   const f = e.target, button = f.querySelector('button:not([type=button])');
   e.preventDefault();
