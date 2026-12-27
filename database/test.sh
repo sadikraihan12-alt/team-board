@@ -54,6 +54,8 @@ $Q -c "$(as lead) insert into projects (title,brand_id,type_id,assigned_to,assig
 no "member cannot move others' work" ana "select set_status(2,'completed')" "only change your own"
 is "completed date is filled in" ana "select set_status(1,'completed'); select completed_on is not null from projects where project_id=1" t
 is "report counts review and completion" lead "select sent_for_review||'|'||completed from team_report(current_date-1,current_date+1) where full_name='Ana Two'" "1|1"
+is "removed projects leave the report" lead "update projects set is_archived=true where project_id=1; select sent_for_review||'|'||completed from team_report(current_date-1,current_date+1) where full_name='Ana Two'" "0|0"
+$Q -c "$(as lead) update projects set is_archived=false where project_id=1"
 is "old versions are kept" lead "select old_row->>'status' from change_history where table_name='projects' and action='UPDATE' order by change_id limit 1" planned
 is "lead makes a link with a long token" lead "insert into request_links (department) values ('HR'); select length(token) from request_links where department='HR'" 36
 $Q -c "insert into project_requests (link_id,requested_by,title,details,brand_id,type_id,start_date,due_date) select 1,'K','T','D',1,1,'2027-01-05','2027-01-09' from generate_series(1,39)"

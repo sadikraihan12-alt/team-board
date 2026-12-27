@@ -30,7 +30,7 @@ A project management system for a creative department: monthly projects by brand
 In this folder run `python3 -m http.server 8000`, then open `http://localhost:8000`. With an empty `js/config.js` it shows the demo.
 
 ## Tests
-- `database/test.sh` checks the database rules (79 checks).
+- `database/test.sh` checks the database rules (80 checks).
 - `tests/live.sh` runs the whole app in a browser on a temporary database (57 checks).
 
 ## Work time

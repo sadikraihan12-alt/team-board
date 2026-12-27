@@ -135,8 +135,8 @@ language sql stable set search_path = '' as $$
   select m.member_id, m.full_name,
     count(p.project_id) filter (where p.start_date between p_from and p_to),
     count(p.project_id) filter (where p.completed_on between p_from and p_to),
-    (select count(*) from public.status_history h join public.projects x using (project_id) where h.member_id = m.member_id and h.new_status = 'review' and (h.changed_at at time zone 'Asia/Dhaka')::date between p_from and p_to and (p_brand is null or x.brand_id = p_brand)),
-    (select count(*) from public.status_history h join public.projects x using (project_id) where h.member_id = m.member_id and h.new_status = 'revision' and (h.changed_at at time zone 'Asia/Dhaka')::date between p_from and p_to and (p_brand is null or x.brand_id = p_brand)),
+    (select count(*) from public.status_history h join public.projects x using (project_id) where h.member_id = m.member_id and not x.is_archived and h.new_status = 'review' and (h.changed_at at time zone 'Asia/Dhaka')::date between p_from and p_to and (p_brand is null or x.brand_id = p_brand)),
+    (select count(*) from public.status_history h join public.projects x using (project_id) where h.member_id = m.member_id and not x.is_archived and h.new_status = 'revision' and (h.changed_at at time zone 'Asia/Dhaka')::date between p_from and p_to and (p_brand is null or x.brand_id = p_brand)),
     count(p.project_id) filter (where p.is_late),
     round(100.0 * count(p.project_id) filter (where p.completed_on between p_from and p_to and p.completed_on <= p.due_date)
       / nullif(count(p.project_id) filter (where p.completed_on between p_from and p_to and p.due_date is not null), 0), 0)
