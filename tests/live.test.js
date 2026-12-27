@@ -1,0 +1,63 @@
+const { chromium } = require('playwright');
+(async () => {
+  const u = process.argv[2], b = await chromium.launch(), errs = []; let bad = 0;
+  const ok = (n, v) => { if (!v) bad = 1; console.log(v ? 'PASS' : 'FAIL', n); };
+  const open = async (o = {}) => { const c = await b.newContext({ viewport: { width: 1360, height: 860 }, reducedMotion: 'reduce', acceptDownloads: true, ...o }); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /Content Security|Refused/.test(m.text()) && errs.push(m.text())); await p.goto(u); return p; };
+  const login = async (p, id, pw) => { await p.fill('[name=id]', id); await p.fill('[name=password]', pw); await p.click('form .or'); };
+  const has = (p, t) => p.waitForSelector(`text=${t}`, { timeout: 6000 }).then(() => true, () => false);
+  const nav = (p, t) => p.click(`nav a:has-text("${t}")`);
+  const L = await open();
+  await login(L, 'lead', 'wrong'); ok('wrong password refused', await has(L, 'Wrong user ID or password'));
+  await login(L, 'LEAD ', 'lead-pass-1'); ok('lead logs in, capitals and spaces forgiven', await has(L, 'Projects this month'));
+  await L.click('.dock .add'); await L.fill('[name=brand_name]', 'Brand <b>One</b>'); await L.click('dialog .or'); ok('brand added, code shown as plain text', await has(L, 'Brand <b>One</b>') && await L.locator('.dock button b').count() === 0);
+  await L.click('.dock .add'); await L.fill('[name=brand_name]', 'brand <B>one</b>'); await L.click('dialog .or'); ok('same brand twice refused', await has(L, 'already a brand with this name')); await L.click('dialog [data-do=close]');
+  await L.click('text=Team >> nth=1').catch(() => {}); await L.goto(u + '/#team');
+  for (const [i, n] of [['ana', 'Ana'], ['ben', 'Ben']]) { await L.click('[data-do=addPerson]'); await L.fill('[name=user_id]', i); await L.fill('[name=full_name]', n); await L.click('dialog .or'); await has(L, n + ' can log in now'); await L.waitForSelector('dialog[open]', { state: 'hidden' }); }
+  await L.click('[data-do=addPerson]'); await L.fill('[name=user_id]', 'ghost'); await L.fill('[name=full_name]', 'G'); await L.click('dialog .or'); ok('person without a login refused', await has(L, 'First create the login')); await L.click('dialog [data-do=close]');
+  ok('two people added', await L.locator('.pr:has-text("user ID")').count() === 3);
+  const today = await L.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date())), plus = n => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
+  const add = async (t, who, start, due, pr) => { await L.click('[data-do=new]'); await L.fill('[name=title]', t); await L.selectOption('[name=assigned_to]', { label: who }); await L.fill('[name=start_date]', start); await L.fill('[name=due_date]', due); await L.selectOption('[name=priority]', pr); await L.click('dialog .or'); };
+  await nav(L, 'Tasks');
+  await add('Bad dates', 'Ana', plus(3), plus(1), 'mid'); ok('deadline before start refused', await has(L, 'on or after the start date')); await L.click('dialog [data-do=close]'); await L.waitForSelector('dialog[open]', { state: 'hidden' });
+  for (const [t, w, p] of [['Low one', 'Ana', 'low'], ['Top one', 'Ben', 'highest'], ['Mid one', 'Ana', 'mid']]) { await add(t, w, today, plus(4), p); await has(L, 'Added to ' + w); await L.waitForSelector('dialog[open]', { state: 'hidden' }); }
+  const day = L.locator('.day.now'); ok('most urgent on top, 2 more behind', /Top one/.test(await day.locator('.pj').first().innerText()) && await day.locator('.more').innerText() === '2 more');
+  await day.locator('.more').click(); ok('stack opens', await L.locator('.day.now .pj').count() === 3);
+  await nav(L, 'Calendar'); ok('red dot with 3', await L.locator('.td .dot.red').innerText() === '3'); await L.click('.td'); ok('day window lists 3', await L.locator('dialog .pj').count() === 3); await L.click('dialog [data-do=close]');
+  // a member
+  const A = await open({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  await login(A, 'ana', 'ana-pass-1'); ok('member logs in on a phone', await has(A, 'Projects this month'));
+  ok('member has no lead buttons', await A.locator('[data-do=new],.add,a[href="#requests"]').count() === 0);
+  await nav(A, 'Board'); await A.click('.card:has-text("Top one")'); ok('member cannot move others\' work', await A.locator('dialog [data-do=status]').count() === 0 && await has(A, 'History')); await A.click('dialog [data-do=close]'); await A.waitForSelector('dialog[open]', { state: 'hidden' });
+  await A.click('.card:has-text("Mid one")'); await A.click('dialog [data-to=review]'); ok('member moves own project', await has(A, 'Moved to Posted for review') && await has(A, 'Posted for review, by Ana'));
+  const [fc] = await Promise.all([A.waitForEvent('filechooser'), A.click('[data-do=picture]')]);
+  const png = await L.screenshot(); await fc.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: png }); ok('member adds a picture', await has(A, 'Picture saved') && await A.locator('dialog .cover[style*="data:image/jpeg"]').count() === 1);
+  await A.click('dialog [data-do=close]'); ok('no sideways scroll on a phone', await A.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  ok('server refuses a member who tries to edit', await A.evaluate(async () => { const { api } = await import('/js/api.js'); try { await api.edit('projects', 'project_id', 1, { title: 'hacked' }); return false; } catch { return true; } }));
+  ok('server hides requests and history from a member', await A.evaluate(async () => { const { api } = await import('/js/api.js'); const d = await api.load(true), x = await api.backup(); return d.requests.length + d.links.length + x.change_history.length === 0; }));
+  // the lead sees it, drags a card
+  await L.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await nav(L, 'Board');
+  ok('lead sees the member\'s change by itself', await L.waitForSelector('[data-status=review] .card:has-text("Mid one")').then(() => true, () => false));
+  await L.dragAndDrop('.card:has-text("Low one")', '[data-status=ongoing]'); ok('drag to Ongoing', await L.waitForSelector('[data-status=ongoing] .card:has-text("Low one")').then(() => true, () => false));
+  // the request link
+  await nav(L, 'Requests'); await L.click('[data-do=newLink]'); await L.fill('[name=department]', 'Sales'); await L.click('dialog .or'); await has(L, 'Sales request link');
+  const url = await L.locator('.link input').inputValue();
+  const X = await open(); await X.goto(url); await X.reload(); ok('form opens without a login', await has(X, 'Request form for the Sales team'));
+  await X.fill('[name=title]', 'Eid reel <img src=x onerror=alert(1)>'); await X.selectOption('[name=brand]', { index: 1 }); await X.selectOption('[name=type]', { index: 1 }); await X.fill('[name=start]', plus(2)); await X.fill('[name=due]', plus(6)); await X.fill('[name=by]', 'Karim'); await X.fill('[name=details]', 'Show the villas.\nThen the price.'); await X.click('form .or'); ok('request is sent', await has(X, 'Request sent'));
+  ok('outsider cannot read the board', await X.evaluate(async () => { const { api } = await import('/js/api.js'); try { await api.load(true); return false; } catch { return true; } }));
+  await L.reload(); await has(L, 'Waiting'); ok('lead sees the request', await has(L, 'Show the villas') && await L.locator('nav b').innerText() === '1');
+  await L.click('.panel .pick label:has-text("Ben")'); ok('button names the person', await L.locator('.panel .or').innerText() === 'Approve for Ben'); await L.click('.panel .or'); ok('approved', await has(L, 'Approved, Ben'));
+  await nav(L, 'Tasks'); if (plus(2).slice(0, 7) !== today.slice(0, 7)) await L.click('[data-do=month][data-id="1"]'); ok('approved project is in Tasks', await L.waitForSelector('.pj:has-text("Eid reel")').then(() => true, () => false));
+  await nav(L, 'Requests'); await L.click('[data-do=closeLink]'); await has(L, 'no longer works'); await X.reload(); ok('closed link shows a closed page', await has(X, 'This link is closed'));
+  // reports, removing, backup, password
+  await nav(L, 'Reports'); ok('weekly report counts', await L.waitForSelector('.pp .g:has-text("Ana")').then(async e => /2\s*new[\s\S]*1\s*for review/.test(await e.innerText()))); await L.click('text=Monthly'); ok('monthly report', await has(L, 'Each person'));
+  const dl = async s => { const [d] = await Promise.all([L.waitForEvent('download'), L.click(s)]); return require('fs').readFileSync(await d.path(), 'utf8'); };
+  ok('report downloads', /"Ana","2"/.test(await dl('[data-do=csv]')));
+  await nav(L, 'Board'); await L.click('.card:has-text("Low one")'); await L.click('dialog [data-do=remove]'); await L.click('[data-do=reallyRemove]'); await has(L, 'Removed'); ok('removed from the board', await L.locator('.card:has-text("Low one")').count() === 0);
+  await L.click('a[href="#team"]'); const back = JSON.parse(await dl('[data-do=backup]')); ok('backup has everything', back.projects.length === 4 && back.project_covers.length === 1 && back.change_history.length > 8);
+  await L.click('[data-do=restore]'); await has(L, 'back on the board'); await nav(L, 'Board'); ok('brought back', await L.waitForSelector('.card:has-text("Low one")').then(() => true, () => false));
+  await A.click('a[href="#team"]'); await A.fill('[name=old]', 'wrong'); await A.fill('[name=new]', 'ana-pass-22'); await A.click('form .bk'); ok('old password is checked', await has(A, 'Wrong user ID or password')); await A.fill('[name=old]', 'ana-pass-1'); await A.click('form .bk'); ok('password changed', await has(A, 'Password changed'));
+  await A.click('[data-do=logout]'); await login(A, 'ana', 'ana-pass-22'); ok('new password works', await has(A, 'Account'));
+  const Z = await open(); await login(Z, 'stranger', 'stranger-1'); ok('login without a team place refused', await has(Z, 'not on the team yet'));
+  ok('no page errors ' + errs.join(' | '), !errs.length);
+  await b.close(); process.exit(bad);
+})().catch(e => { console.error('FAIL stopped:', e.message.slice(0, 600)); process.exit(1); });

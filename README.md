@@ -1,19 +1,39 @@
 # Team board
-A project management system for a creative department: monthly projects by brand, a status tracker, requests from other departments, and weekly and monthly reports.
+A project management system for a creative department: monthly projects by brand, a status board, a calendar, requests from other departments, and weekly and monthly reports.
 
-**Status:** the database is ready and tested. The web page is being built and does not run yet.
+## How it works
+| Part | What it is | Files |
+|---|---|---|
+| Page | Plain HTML, CSS and JavaScript. No build step. Hosted free on GitHub Pages | `index.html`, `style.css`, `js/` |
+| Database | PostgreSQL on Supabase. It holds the data, the rules and the logins | `database/` |
 
-## Database (PostgreSQL)
-Run the files in `database/` in this order:
-1. `01_schema.sql` creates the tables, keys and constraints.
-2. `02_logic.sql` adds functions, triggers and views, such as approving a request and the team report.
-3. `03_security.sql` sets who can read and change what.
+- `js/app.js`: what every button and form does
+- `js/pages.js`: what every page looks like
+- `js/api.js`: the only file that talks to the database
+- `js/util.js`: dates, safe text and small pictures
+- `js/demo.js`: sample data, used only while `js/config.js` is empty
+- `lib/`: the Supabase library, version 2.110.0 (MIT licence)
 
-They expect a new Supabase project, which already has the `auth` schema and the `anon` and `authenticated` roles.
+## Set it up
+1. **Database:** make a project on supabase.com. In the SQL Editor, run `database/01_schema.sql`, `02_logic.sql` and `03_security.sql`, in this order.
+2. **Close sign-up:** in Authentication, turn off "Allow new users to sign up". Only the lead makes logins.
+3. **First login:** in Authentication, Users, add a user with the email `yourid@team-board.local` and a password, and mark it as confirmed. Then run this in the SQL Editor:
+   ```sql
+   select first_lead('yourid', 'Your Name');
+   ```
+4. **Connect the page:** put the project address and the public ("publishable" or "anon") key in `js/config.js`.
+5. **Put it online:** in the GitHub repository, open Settings, Pages, and choose the `main` branch.
+6. **Team:** make a login for each person the same way, then add them on the Team page of the board.
 
-`database/test.sh` checks the rules on a temporary PostgreSQL server (Linux, PostgreSQL 15 or newer).
+## Run it on a computer
+In this folder run `python3 -m http.server 8000`, then open `http://localhost:8000`. With an empty `js/config.js` it shows the demo.
+
+## Tests
+- `database/test.sh` checks the database rules (43 checks).
+- `tests/live.sh` runs the whole app in a browser on a temporary database (40 checks).
 
 ## Rules
-- No passwords or secret keys in this repository. It is public.
+- No passwords or secret keys in this repository. It is public. The key in `js/config.js` is the public one; the database rules decide what each login can see.
 - No real project data in this repository.
-- Nothing is deleted from the database. Rows are archived, and every change is kept in `change_history`.
+- Nothing is deleted from the database. Projects are archived, and every change is kept in `change_history`.
+- Supabase's free plan has no automatic backups. Use "Download backup" on the Team page every week.

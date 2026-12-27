@@ -43,3 +43,4 @@ export const api = {
 };
 projects.forEach(p => log(p, null, p.status === 'planned' ? 1 : p.status === 'completed' ? +p.completed_on.slice(8) : 13));
 projects.filter(p => p.status === 'revision').forEach(p => history.push({ ...history.find(h => h.project_id === p.project_id), new_status: 'review', changed_at: day(13) + 'T04:00:00Z' }));
+Object.entries(globalThis.DEMO_COVERS || {}).forEach(([i, image]) => covers.set(+i, image));
