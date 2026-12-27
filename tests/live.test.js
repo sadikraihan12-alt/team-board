@@ -27,7 +27,7 @@ const { chromium } = require('playwright');
   const A = await open({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
   await login(A, 'Ana@team-board.local ', 'ana-pass-1'); ok('member logs in on a phone', await has(A, 'You have not started yet'));
   ok('member has no lead buttons', await A.locator('[data-do=new],.add,a[href="#requests"]').count() === 0);
-  await nav(A, 'Board'); await A.click('.card:has-text("Top one")'); ok('member cannot move others\' work', await A.locator('dialog [data-do=status]').count() === 0 && await has(A, 'History')); await A.click('dialog [data-do=close]'); await A.waitForSelector('dialog[open]', { state: 'hidden' });
+  await nav(A, 'Board'); await A.click('.tabs button:has-text("Planned")'); ok('phone shows one status at a time', await A.locator('.col:visible').count() === 1); await A.click('.card:has-text("Top one")'); ok('member cannot move others\' work', await A.locator('dialog [data-do=status]').count() === 0 && await has(A, 'History')); await A.click('dialog [data-do=close]'); await A.waitForSelector('dialog[open]', { state: 'hidden' });
   await A.click('.card:has-text("Mid one")'); await A.click('dialog [data-to=review]'); ok('member moves own project', await has(A, 'Moved to Posted for review') && await has(A, 'Posted for review, by Ana'));
   const [fc] = await Promise.all([A.waitForEvent('filechooser'), A.click('[data-do=picture]')]);
   const png = await L.screenshot(); await fc.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: png }); ok('member adds a picture', await has(A, 'Picture saved') && await A.locator('dialog .cover[style*="data:image/jpeg"]').count() === 1);

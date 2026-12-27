@@ -163,6 +163,7 @@ const ACTIONS = {
   off: (id, b) => openWindow('off', id, b),
   noOff: async id => { await api.call('answer_time_off', { p_off: +id, p_yes: false, p_reply: dlg.querySelector('[name=reply]').value.trim() || null }); closeWindow(); await refresh(); toast('Ticket declined'); },
   cancelOff: async id => { await api.call('cancel_time_off', { p_off: +id }); closeWindow(); await refresh(); toast('Ticket cancelled'); },
+  col: id => { S.col = id; draw(); },
   allDone: () => { S.allDone = !S.allDone; draw(); },
   wkMove: id => { S.wkMove = Math.max(-4, (S.wkMove || 0) + +id); draw(); },
   wkWho: id => { S.wk = +id; draw(); },
