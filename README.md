@@ -1,7 +1,7 @@
 # Team board
 A project management system for a creative department: monthly projects by brand, a status tracker, requests from other departments, and weekly and monthly reports.
 
-**Status:** the database is ready and tested. The web page comes next.
+**Status:** the database is ready and tested. The web page is being built and does not run yet.
 
 ## Database (PostgreSQL)
 Run the files in `database/` in this order:

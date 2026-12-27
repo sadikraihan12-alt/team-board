@@ -45,6 +45,11 @@ create table projects (
   check ((status = 'completed') = (completed_on is not null))
 );
 create index on projects (start_date); create index on projects (assigned_to); create index on projects (brand_id);
+create table project_covers (                  -- one small picture per project, kept apart so lists stay fast
+  project_id int primary key references projects,
+  image      text not null check (image ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$' and length(image) <= 120000),
+  updated_at timestamptz not null default now()
+);
 create table status_history (
   history_id bigint generated always as identity primary key,
   project_id int not null references projects,

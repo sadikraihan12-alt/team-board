@@ -7,14 +7,14 @@ trap '$R "$B/pg_ctl" -D "$D/data" -m immediate stop >/dev/null; rm -rf "$D"' EXI
 Q="$R psql -h $D -p 55439 -U postgres -v ON_ERROR_STOP=1 -qAt"
 $Q <<'S'
 create role anon; create role authenticated; create schema extensions; create schema auth;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true),'')::uuid $$;
 grant usage on schema public, auth, extensions to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated; alter default privileges in schema public grant all on functions to anon, authenticated;
 S
 for f in 01_schema 02_logic 03_security; do $Q -1 -f "$D/$f.sql"; done
 $Q <<'S'
-insert into auth.users select ('00000000-0000-0000-0000-00000000000'||i)::uuid from generate_series(1,4) i;
+insert into auth.users select ('00000000-0000-0000-0000-00000000000'||i)::uuid, 'user'||i||'@team-board.local' from generate_series(1,5) i;
 insert into members (auth_id,user_id,full_name,is_lead,is_active) values ('00000000-0000-0000-0000-000000000001','lead','Lead One',true,true),('00000000-0000-0000-0000-000000000002','ana','Ana Two',false,true),('00000000-0000-0000-0000-000000000003','left','Left Three',false,false);
 insert into brands (brand_name) values ('Brand A'); insert into request_links (department,token) values ('Sales','tok'),('Closed','off'); update request_links set is_active=false where token='off';
 S
@@ -57,5 +57,15 @@ is "report counts review and completion" lead "select sent_for_review||'|'||comp
 is "old versions are kept" lead "select old_row->>'status' from change_history where table_name='projects' and action='UPDATE' order by change_id limit 1" planned
 is "lead makes a link with a long token" lead "insert into request_links (department) values ('HR'); select length(token) from request_links where department='HR'" 36
 $Q -c "insert into project_requests (link_id,requested_by,title,details,brand_id,type_id,start_date,due_date) select 1,'K','T','D',1,1,'2027-01-05','2027-01-09' from generate_series(1,39)"
+is "lead adds a person with a login" lead "select add_member('user5','Five','Editor') is not null" t
+no "adding needs a login first" lead "select add_member('nobody','X')" "First create the login"
+no "same user ID refused" lead "select add_member('user5','X')" "already on the team"
+no "member cannot add people" ana "select add_member('user4','X')" "Only the lead"
+no "app cannot call first_lead" lead "select first_lead('user4','X')" "permission denied"
+no "second first lead refused" owner "select first_lead('user4','X')" "already a lead"
+is "member sets own project picture" ana "insert into project_covers values (1,'data:image/jpeg;base64,AAAA') returning project_id" 1
+no "member cannot set others' picture" ana "insert into project_covers values (2,'data:image/jpeg;base64,AAAA')" "row-level security"
+no "only pictures accepted" lead "insert into project_covers values (2,'javascript:x')" "check constraint"
+is "stranger sees no pictures" stranger "select count(*) from project_covers" 0
 no "daily limit stops spam" anon "select $S" "limit for today"
 exit $F

@@ -17,7 +17,7 @@ do $$ declare t text; begin
   foreach t in array array['members','brands','project_types','projects','request_links','project_requests'] loop
     execute format('create trigger history after insert or update on %I for each row execute function keep_history()', t);
   end loop;
-  foreach t in array array['members','brands','project_types','projects','status_history','request_links','project_requests','change_history'] loop
+  foreach t in array array['members','brands','project_types','projects','status_history','request_links','project_requests','change_history','project_covers'] loop
     execute format('create trigger keep_rows before delete on %I for each row execute function no_delete()', t);
     execute format('create trigger keep_table before truncate on %I for each statement execute function no_delete()', t);
   end loop;
@@ -41,6 +41,27 @@ begin
   return null;
 end $$;
 create trigger log_status after insert or update on projects for each row execute function log_status();
+
+-- Logins live in Supabase Auth as <user id>@team-board.local. These two connect a login to a person.
+create function first_lead(p_user_id text, p_name text) returns text language plpgsql security definer set search_path = '' as $$
+declare v_auth uuid;
+begin
+  if exists (select 1 from public.members where is_lead) then raise exception 'There is already a lead.'; end if;
+  select id into v_auth from auth.users where lower(email) = p_user_id || '@team-board.local';
+  if v_auth is null then raise exception 'First create the login %@team-board.local in Authentication.', p_user_id; end if;
+  insert into public.members (auth_id, user_id, full_name, is_lead) values (v_auth, p_user_id, trim(p_name), true);
+  return trim(p_name) || ' is now the lead';
+end $$;
+create function add_member(p_user_id text, p_name text, p_job_title text default null) returns int language plpgsql security definer set search_path = '' as $$
+declare v_auth uuid; v_id int;
+begin
+  if not public.am_lead() then raise exception 'Only the lead can add people.'; end if;
+  if exists (select 1 from public.members where user_id = p_user_id) then raise exception 'This user ID is already on the team.'; end if;
+  select id into v_auth from auth.users where lower(email) = p_user_id || '@team-board.local';
+  if v_auth is null then raise exception 'First create the login %@team-board.local in Supabase, then add the person here.', p_user_id; end if;
+  insert into public.members (auth_id, user_id, full_name, job_title) values (v_auth, p_user_id, trim(p_name), nullif(trim(p_job_title), '')) returning member_id into v_id;
+  return v_id;
+end $$;
 
 -- A member moves their own work; the lead can move any
 create function set_status(p_project int, p_status text) returns void language plpgsql security definer set search_path = '' as $$
