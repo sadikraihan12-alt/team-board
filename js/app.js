@@ -86,7 +86,7 @@ function closeWindow() {
   if (!dlg.open || dlg.classList.contains('out')) return;
   win = null;
   dlg.classList.add('out');
-  setTimeout(() => { if (dlg.classList.contains('out')) { dlg.classList.remove('out'); dlg.close(); } }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 210);
+  setTimeout(() => { if (dlg.classList.contains('out')) { dlg.classList.remove('out'); dlg.close(); } }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 300);
 }
 dlg.addEventListener('cancel', e => { e.preventDefault(); closeWindow(); });
 dlg.addEventListener('click', e => { if (e.target === dlg && !dlg.querySelector('form')) closeWindow(); });
