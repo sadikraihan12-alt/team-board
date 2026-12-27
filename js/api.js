@@ -31,7 +31,7 @@ async function all(table, order, filter = q => q) {
 const real = {
   now: () => new Date(),
   today: () => dhakaDate(new Date()),
-  async login(id, password) { read(await sb.auth.signInWithPassword({ email: id.trim().toLowerCase() + MAIL, password })); },
+  async login(id, password) { read(await sb.auth.signInWithPassword({ email: id.trim().toLowerCase().replace(MAIL, '') + MAIL, password })); },
   async logout() { await sb.auth.signOut({ scope: 'local' }); },
   async newPassword(id, old, password) {
     read(await sb.auth.signInWithPassword({ email: id + MAIL, password: old }));

@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
   await nav(L, 'Calendar'); ok('red dot with 3', await L.locator('.td .dot.red').innerText() === '3'); await L.click('.td'); ok('day window lists 3', await L.locator('dialog .pj').count() === 3); await L.click('dialog [data-do=close]');
   // a member
   const A = await open({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
-  await login(A, 'ana', 'ana-pass-1'); ok('member logs in on a phone', await has(A, 'You have not started yet'));
+  await login(A, 'Ana@team-board.local ', 'ana-pass-1'); ok('member logs in on a phone', await has(A, 'You have not started yet'));
   ok('member has no lead buttons', await A.locator('[data-do=new],.add,a[href="#requests"]').count() === 0);
   await nav(A, 'Board'); await A.click('.card:has-text("Top one")'); ok('member cannot move others\' work', await A.locator('dialog [data-do=status]').count() === 0 && await has(A, 'History')); await A.click('dialog [data-do=close]'); await A.waitForSelector('dialog[open]', { state: 'hidden' });
   await A.click('.card:has-text("Mid one")'); await A.click('dialog [data-to=review]'); ok('member moves own project', await has(A, 'Moved to Posted for review') && await has(A, 'Posted for review, by Ana'));
