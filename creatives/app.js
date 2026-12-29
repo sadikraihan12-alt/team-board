@@ -101,7 +101,15 @@ let last='';function route(){const h=location.hash.slice(1),f=FILMS.find(f=>'wor
  const o=pageOpen||!!wall;document.body.classList.toggle('ov',o);lenis&&(o?lenis.stop():lenis.start());document.documentElement.style.overflow=o&&!lenis?'hidden':'';from=null;last=h}
 addEventListener('hashchange',route);$$('.x').forEach(b=>b.onclick=()=>{location.hash=pageOpen&&wall&&last.startsWith('work-')?'films-'+CATS.find(c=>c[1]==$('h2',wEl).textContent)[0]:'home'});addEventListener('keydown',e=>{if(e.key=='Escape'&&(pageOpen||wall))$('.x',pageOpen?page:wEl).click();if(wall&&!pageOpen&&/Arrow(L|R)/.test(e.key))wall.ta+=e.key=='ArrowLeft'?.4:-.4});
 page.setAttribute('data-lenis-prevent','');$$('[data-play]').forEach(b=>b.onclick=()=>go('play',b.classList.contains('ap')&&prog(E.showreel)>.6?{left:0,top:0,right:innerWidth,bottom:vh}:b.getBoundingClientRect()));
-$('form').onsubmit=e=>{e.preventDefault();$('#msg').textContent='This is a test version, so nothing was sent.'};
+/* ---- our contact details: fill in here ---- */
+const CONTACT={whatsapp:'+880 1725 772710',phone:'',email:''};/* numbers with country code, for example +880 1XXX XXXXXX */
+const dig=s=>s.replace(/\D/g,''),ready=!!(CONTACT.whatsapp||CONTACT.email);
+if(ready){$('.snd [value=wa]').hidden=!CONTACT.whatsapp;$('.snd [value=em]').hidden=!CONTACT.email}
+{const k=$('#ctc'),ln=(t,u)=>{const e=document.createElement('a');e.href=u;e.textContent=t;k.append(e);k.hidden=false},n=CONTACT.phone||CONTACT.whatsapp;if(n)ln(n,'tel:+'+dig(n));if(CONTACT.email)ln(CONTACT.email,'mailto:'+CONTACT.email)}
+$('form').onsubmit=e=>{e.preventDefault();if(!ready){$('#msg').textContent='This is a test version, so nothing was sent.';return}
+ const plan=$('#fp').hidden?'':$('#fp').textContent,t=['Hello FoxMerit Creatives, I want to start a project.','Name: '+$('#nm').value.trim(),'Contact: '+$('#em').value.trim(),plan].filter(Boolean).join('\n'),wa=CONTACT.whatsapp&&(e.submitter?e.submitter.value!='em':true);
+ const u=wa?`https://wa.me/${dig(CONTACT.whatsapp)}?text=${encodeURIComponent(t)}`:`mailto:${CONTACT.email}?subject=${encodeURIComponent('New project')}&body=${encodeURIComponent(t.replace(/\n/g,'\r\n'))}`;
+ if(wa)window.open(u,'_blank','noopener');else location.href=u;$('#msg').textContent=wa?'WhatsApp is opening. Press send there to finish.':'Your email app is opening. Press send there to finish.'};
 
 /* ---- lists ---- */
 const LAPS=4;$$('#names button').forEach((b,i)=>b.onclick=()=>{const c=prog(E.work)*LAPS,o=i+5*Math.round((c-i)/5);const t=clamp(o<0?o+5:o>LAPS?o-5:o,0,LAPS);Math.abs(c-t)<.4?go('work-'+FILMS[i].id):jump(E.work,t/LAPS)});

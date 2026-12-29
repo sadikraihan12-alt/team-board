@@ -124,3 +124,6 @@ header.hup{translate:0 -130%}
 @media(max-width:760px){.cats,.lst{top:0}#d2{color:#fff}}
 @media(max-height:520px) and (min-width:761px){#work,#films,#room{height:300vh}#showreel{height:150vh}.tip{display:none}.lst h2,.cats h2{margin-bottom:10px}#names li,#cats li{font-size:min(4.1vw,8.4svh)}#end>div{top:20px}}
 @media(max-width:760px){.cats,.lst{left:0}}
+
+/* contact */
+.snd{display:grid;gap:10px}.snd .btn{width:100%}.snd [hidden]{display:none}.ctc{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:8px;font-weight:600}.ctc[hidden]{display:none}.ctc a{padding:8px 0;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}#msg:empty{display:none}
