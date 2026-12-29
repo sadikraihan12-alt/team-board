@@ -102,7 +102,7 @@ let last='';function route(){const h=location.hash.slice(1),f=FILMS.find(f=>'wor
 addEventListener('hashchange',route);$$('.x').forEach(b=>b.onclick=()=>{location.hash=pageOpen&&wall&&last.startsWith('work-')?'films-'+CATS.find(c=>c[1]==$('h2',wEl).textContent)[0]:'home'});addEventListener('keydown',e=>{if(e.key=='Escape'&&(pageOpen||wall))$('.x',pageOpen?page:wEl).click();if(wall&&!pageOpen&&/Arrow(L|R)/.test(e.key))wall.ta+=e.key=='ArrowLeft'?.4:-.4});
 page.setAttribute('data-lenis-prevent','');$$('[data-play]').forEach(b=>b.onclick=()=>go('play',b.classList.contains('ap')&&prog(E.showreel)>.6?{left:0,top:0,right:innerWidth,bottom:vh}:b.getBoundingClientRect()));
 /* ---- our contact details: fill in here ---- */
-const CONTACT={whatsapp:'+880 1725 772710',phone:'',email:''};/* numbers with country code, for example +880 1XXX XXXXXX */
+const CONTACT={whatsapp:'+880 1725 772710',phone:'',email:'sadikraihan12@gmail.com'};/* numbers with country code, for example +880 1XXX XXXXXX */
 const dig=s=>s.replace(/\D/g,''),ready=!!(CONTACT.whatsapp||CONTACT.email);
 if(ready){$('.snd [value=wa]').hidden=!CONTACT.whatsapp;$('.snd [value=em]').hidden=!CONTACT.email}
 {const k=$('#ctc'),ln=(t,u)=>{const e=document.createElement('a');e.href=u;e.textContent=t;k.append(e);k.hidden=false},n=CONTACT.phone||CONTACT.whatsapp;if(n)ln(n,'tel:+'+dig(n));if(CONTACT.email)ln(CONTACT.email,'mailto:'+CONTACT.email)}
