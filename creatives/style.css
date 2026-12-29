@@ -127,3 +127,8 @@ header.hup{translate:0 -130%}
 
 /* contact */
 .snd{display:grid;gap:10px}.snd .btn{width:100%}.snd [hidden]{display:none}.ctc{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:8px;font-weight:600}.ctc[hidden]{display:none}.ctc a{padding:8px 0;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}#msg:empty{display:none}
+
+/* tapped button grows into the page */
+.veil{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;overflow:hidden}.veil img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0}#page h2,#wall h2{position:relative;z-index:2;transform-origin:0 0}#wall h2{position:absolute}
+.pc,.mc,.ct,.play{transition:scale .3s var(--e)}.pc:active,.mc:active,.ct:active,.play:active{scale:.96}
+@media(max-width:760px){.pc{backdrop-filter:blur(10px) saturate(1.5);-webkit-backdrop-filter:blur(10px) saturate(1.5)}}
