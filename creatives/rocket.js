@@ -23,7 +23,7 @@ const STEP=[
 const VS=`attribute vec3 nrm,d;varying vec2 u;varying vec3 n,e,w;varying float hz;void main(){u=uv;w=d;vec4 p=modelViewMatrix*vec4(position,1.);e=-p.xyz;n=normalize(mat3(modelViewMatrix)*nrm);hz=position.z;gl_Position=projectionMatrix*p;}`;
 /* the picture holds only soft light. Hull panels, rivets and heat tiles are drawn here by the device itself: always sharp, almost nothing to download */
 const FS=`precision highp float;uniform sampler2D m,pn;uniform float dim,heat,low;varying vec2 u;varying vec3 n,e,w;varying float hz;float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
-void main(){vec3 c=texture2D(m,u).rgb,N=normalize(n),V=normalize(e);float sh=1.;int k=int(w.z+.5);
+void main(){vec3 c=texture2D(m,u).rgb,N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(e);float sh=1.;if(!gl_FrontFacing)c+=vec3(.05,.058,.07)*(.5+N.y*.5);int k=int(w.z+.5);
 if(k==1||k==3){vec2 q=w.xy*.25,p=texture2D(pn,q).rg;float a=texture2D(pn,q+vec2(-.0011,.0011)).g;c*=mix(.80,1.05,p.r)*mix(.36,1.,p.g);c+=(p.g-a)*.12;sh=mix(.35,1.7,p.r)*p.g;}
 else if(k>0){vec2 q=w.xy*7.,f=abs(fract(q)-.5),z=fwidth(q);float l=1.-smoothstep(.0,1.,(.5-max(f.x,f.y)-.022)/max(max(z.x,z.y),.012)),fd=1.-smoothstep(.25,.7,max(z.x,z.y)),t=h(floor(q));c*=mix(1.,mix(.72,1.35,t)*(1.-.75*l),fd);sh=mix(.4,2.4,t)*(1.-l*fd);}
 float f=pow(1.-clamp(dot(N,V),0.,1.),3.),s=pow(max(dot(N,normalize(V+vec3(-.45,.75,.35))),0.),48.);c+=f*vec3(.16,.22,.32)*(1.+1.6*(1.-min(1.,c.g*4.)))+max(0.,N.y*.5+.5)*.03+s*.2*sh*(c+.25);c+=low*heat*smoothstep(.6,-1.,hz)*vec3(1.,.38,.1)*(.35+.65*max(-N.y,0.));c=mix(c,vec3(.035,.045,.065),dim);gl_FragColor=vec4(c,1.);}`;
@@ -42,7 +42,7 @@ export const plain=()=>STEP.map(s=>`<li><b>${s.t}</b>${s.p}</li>`).join('');
 export async function mount({T,MARK,gl,gsap,sec,calm,fine,go,low}){
  const $=(s,e=sec)=>e.querySelector(s),$$=(s,e=sec)=>[...e.querySelectorAll(s)],pin=$('.pin'),ov=$('.rko'),pan=$('.rkp'),box=$('.rkb'),svg=$('.rkl'),tabs=$('.rkt');
  const load=u=>new T.TextureLoader().loadAsync(u).then(t=>{t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=4;return t});
- const raw=async()=>{if(window.DecompressionStream)try{const r=await fetch('rk/ship.gz');if(r.ok)return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}catch(e){}return(await fetch('rk/ship.bin')).arrayBuffer()};
+ const raw=async()=>{if(window.DecompressionStream)try{const r=await fetch('rk/ship.gz?v=2');if(r.ok)return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}catch(e){}return(await fetch('rk/ship.bin?v=2')).arrayBuffer()};
  let P={},S=null,skin,back,front,puff,ready=false;
  /* ---- labels and tabs ---- */
  const lab=STEP.map((s,i)=>{const b=document.createElement('button');b.className='rkn';b.textContent=s.n;b.onclick=e=>{e.stopPropagation();pick(i)};ov.append(b);const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML='<polyline pathLength="1"/><circle class="h" r="11"/><circle r="5"/>';svg.append(g);return{b,g,l:g.children[0],h:g.children[1],c:g.children[2],o:0}});
@@ -74,14 +74,14 @@ export async function mount({T,MARK,gl,gsap,sec,calm,fine,go,low}){
  const plane=(tex,x0,x1,y0,y1,ord)=>{const g=new T.PlaneGeometry(1,1),m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{m:{value:tex},r:{value:new T.Vector4(x0,x1,y0,y1)},d:{value:0},a:{value:1}},vertexShader:'uniform vec4 r;uniform float d;varying vec2 v;void main(){v=uv;vec2 t=vec2(mix(r.x,r.y,uv.x),mix(r.z,r.w,uv.y)-d);gl_Position=vec4(t.x*projectionMatrix[0][0]-projectionMatrix[2][0],t.y*projectionMatrix[1][1]-projectionMatrix[2][1],0.,1.);}',fragmentShader:'precision mediump float;uniform sampler2D m;uniform float a;varying vec2 v;void main(){vec4 c=texture2D(m,v);float e=smoothstep(0.,.05,v.y)*smoothstep(0.,.12,v.x)*smoothstep(1.,.88,v.x);gl_FragColor=vec4(c.rgb,c.a*a*(A>0.?e:1.));}'.replace('A',ord<0?'1.':'-1.'),transparent:true,depthTest:false,depthWrite:false}));m.frustumCulled=false;m.renderOrder=ord;sc.add(m);return m};
  let pb,pf,flame,smoke,stars,nm;
  async function start(){
-  const big=low?'-s':'';let buf;[buf,skin,back,front,puff]=await Promise.all([raw(),load(`rk/skin${big}.webp`),load(`rk/back${innerWidth<=760?'-s':''}.webp`),load('rk/front.webp'),load('rk/puff.webp')]);skin.flipY=false;skin.needsUpdate=true;
+  const big=low?'-s':'';let buf;[buf,skin,back,front,puff]=await Promise.all([raw(),load(`rk/skin${big}.webp?v=2`),load(`rk/back${innerWidth<=760?'-s':''}.webp`),load('rk/front.webp'),load('rk/puff.webp')]);skin.flipY=false;skin.needsUpdate=true;
   await document.fonts.load('800 40px Wide').catch(()=>{});const tx=c=>{const x=new T.CanvasTexture(c);x.anisotropy=8;x.generateMipmaps=true;x.minFilter=T.LinearMipmapLinearFilter;return x},pnl=tx(panels(low?1024:2048));pnl.wrapS=pnl.wrapT=T.RepeatWrapping;const n=new DataView(buf).getUint32(0,true),hd=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),by=new Uint8Array(buf);let o=4+n;const pl=c=>{const a=new Int32Array(c);let v=0;for(let i=0;i<c;i++){const z=by[o+i]|by[o+c+i]<<8;v+=z&1?-(z+1>>1):z>>1;a[i]=v}o+=c*2;return a};
   for(const h of hd){const Z=[0,1,2,3,4,5,6].map(()=>pl(h.v)),ix=Uint16Array.from(pl(h.i)),p=new Int16Array(h.v*4),uv=new Uint16Array(h.v*2),nr=new Int8Array(h.v*4);
    for(let i=0;i<h.v;i++){for(let k=0;k<3;k++)p[i*4+k]=clamp(Z[k][i]*16,-32767,32767);uv[i*2]=Z[3][i]*16.0037;uv[i*2+1]=Z[4][i]*16.0037;let x=Z[5][i]*6/127,y=Z[6][i]*6/127,z=1-Math.abs(x)-Math.abs(y);if(z<0){const q=x;x=(1-Math.abs(y))*(x<0?-1:1);y=(1-Math.abs(q))*(y<0?-1:1)}const l=127/Math.hypot(x,y,z);nr[i*4]=x*l;nr[i*4+1]=y*l;nr[i*4+2]=z*l}
    const g=new T.BufferGeometry();g.setAttribute('position',new T.InterleavedBufferAttribute(new T.InterleavedBuffer(p,4),3,0,true));g.setAttribute('uv',new T.BufferAttribute(uv,2,true));g.setAttribute('nrm',new T.BufferAttribute(nr,4,true));const dt=new Float32Array(h.v*3);{let k=0,e=h.k[0];for(let i=0;i<h.v;i++){while(i>=e)e+=h.k[++k];if(!k)continue;const x=h.c[0]+p[i*4]/32767*h.s,y=h.c[1]+p[i*4+1]/32767*h.s,z=h.c[2]+p[i*4+2]/32767*h.s;let a=Math.atan2(y,x);if(k==2&&a<-1.57)a+=6.28319;dt[i*3]=k>2?x:a*1.02;dt[i*3+1]=z;dt[i*3+2]=k}}g.setAttribute('d',new T.BufferAttribute(dt,3));g.setIndex(new T.BufferAttribute(ix,1));
-   const m=new T.Mesh(g,new T.ShaderMaterial({vertexShader:VS,fragmentShader:FS,transparent:true,uniforms:{m:{value:skin},pn:{value:pnl},dim:{value:0},heat:{value:0},low:{value:h.n=='engine'||h.n[0]=='w'?1:0}}}));m.frustumCulled=false;sc.add(m);
+   const m=new T.Mesh(g,new T.ShaderMaterial({vertexShader:VS,fragmentShader:FS,transparent:true,side:T.DoubleSide,uniforms:{m:{value:skin},pn:{value:pnl},dim:{value:0},heat:{value:0},low:{value:h.n=='engine'||h.n[0]=='w'?1:0}}}));m.frustumCulled=false;sc.add(m);
    /* centre of the part on the ship's own axis, so it turns about itself */
-   const c=new T.Vector3(...h.c),pts=[];for(let i=0;i<h.v;i+=Math.ceil(h.v/90))pts.push(new T.Vector3(p[i*4],p[i*4+1],p[i*4+2]).multiplyScalar(1/32767));P[h.n]={m,c,s:h.s,pts};
+   const c=new T.Vector3(...h.c),pts=[];for(let i=0;i<h.v;i+=Math.ceil(h.v/(h.n[0]=="w"?400:120)))pts.push(new T.Vector3(p[i*4],p[i*4+1],p[i*4+2]).multiplyScalar(1/32767));P[h.n]={m,c,s:h.s,pts};
    if(h.n=='body'){/* the letters run up the ship */
     const g2=new T.PlaneGeometry(1,1,14,1),a2=g2.attributes.position,b2=g2.attributes.uv;for(let i=0;i<a2.count;i++){const u=b2.getX(i),v=b2.getY(i),q=-1.99+u*.585;a2.setXYZ(i,(Math.cos(q)*1.029-h.c[0])/h.s,(Math.sin(q)*1.029-h.c[1])/h.s,(3.98+v*1.76-h.c[2])/h.s);b2.setXY(i,v,1-u)}
     nm=new T.Mesh(g2,new T.ShaderMaterial({uniforms:{m:{value:tx(plate(low?1024:2048,MARK))},dim:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'precision mediump float;uniform sampler2D m;uniform float dim;varying vec2 v;void main(){vec4 c=texture2D(m,v);if(c.a<.02)discard;gl_FragColor=vec4(c.rgb/max(c.a,.01)*(1.-dim),c.a*(1.-dim*.95));}',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));nm.renderOrder=1;nm.frustumCulled=false;m.add(nm)}}
@@ -119,7 +119,7 @@ export async function mount({T,MARK,gl,gsap,sec,calm,fine,go,low}){
  const say=()=>{pin.dataset.cur=st=='pad'?'Launch':'';sec.dataset.st=st};
  let tl=null;
  function launch(){if(st!='pad'||!ready)return;st='fly';say();gsap.to('#room .rkh',{opacity:0,y:-30,duration:.5,ease:'power2.in'});Q.smoke=0;
-  tl=gsap.timeline({onComplete:()=>{st='open';say()}});
+  tl=gsap.timeline({onComplete:()=>{st='open';say();if(pc&&lv){lv=0;gt=gn=0;dpr()}}});
   tl.to(Q,{ig:1,duration:.9,ease:'power2.in'},0).to(Q,{shake:1,duration:.9,ease:'power1.in'},0)
    .to(Q,{lift:52,duration:2.9,ease:'power3.in'},.95).to(Q,{rise:1.5,duration:1.9,ease:'power2.in'},.95).to(Q,{sx:0,duration:1.9,ease:'power2.inOut'},1.35)
    .to(Q,{alt:1,duration:1.7,ease:'sine.inOut'},2).to(Q,{sp:1,duration:1.5,ease:'power2.in'},1.7).to(Q,{shake:0,duration:1.4,ease:'sine.out'},2.7)
@@ -141,7 +141,8 @@ export async function mount({T,MARK,gl,gsap,sec,calm,fine,go,low}){
  addEventListener('resize',size);
  const sky=$('.sp3');let la=-1;
  /* watch the real speed of this device: too slow for a third of a second, then fewer pixels and less smoke. It never goes back up, so it cannot flicker */
- let gt=0,gn=0,lv=0;const dpr=()=>gl.setPixelRatio(Math.max(.8,Math.min(devicePixelRatio,2)*[1,.75,.58,.45][lv]));const gov=ms=>{if(ms>250){gt=gn=0;return}gt+=ms;if(++gn<18)return;const a=gt/gn;gt=gn=0;if(a>25&&lv<3){lv++;api.level=lv;dpr();smoke.geometry.instanceCount=Math.ceil(smoke.geometry.instanceCount*.6);need=true}};
+ let gt=0,gn=0,lv=0;/* a computer is drawn finer than its screen and never below the screen's own pixels: the ship must not look pixelated there (user, 30 Dec) */
+ const pc=innerWidth>760,dpr=()=>{const d=Math.min(devicePixelRatio,2);gl.setPixelRatio(pc?[Math.min(2,Math.max(d,1.6)),Math.max(1.25,Math.min(d,1.5)),Math.max(1,Math.min(d,1.25)),1][lv]:Math.max(1,d*[1,.8,.65,.5][lv]))};const gov=ms=>{if(ms>250){gt=gn=0;return}gt+=ms;if(++gn<18)return;const a=gt/gn;gt=gn=0;if(a>25&&lv<3){lv++;api.level=lv;dpr();smoke.geometry.instanceCount=Math.ceil(smoke.geometry.instanceCount*.6);need=true}};
  const api={sc,cam,level:0,Q,F,launch,pick,close,again,land,start,get st(){return st},get ready(){return ready},
   /* true when a new picture is needed */
   leave(){api.on=0},tick(top,dt){if(!ready)return false;if(!api.on){api.on=1;dpr();need=true}const now=performance.now(),live=st!='pad'||need;if(live&&api.t&&st!='pad')gov(now-api.t);api.t=live?now:0;clock+=dt;if(step)step(dt);if(!live)return false;need=false;if(Q.smoke>=0&&Q.smoke<8)Q.smoke+=dt;Q.star+=Q.sp*dt*2.4;if(Q.alt!=la){la=Q.alt;sky.style.opacity=la}

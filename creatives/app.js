@@ -306,9 +306,9 @@ $('#rs').onclick=()=>{$('#fp').hidden=false;$('#fp').textContent='Your plan: '+K
 /* ---- one loop runs everything ---- */
 let ly=scrollY,sel=0;const header=$('header');
 /* ---- the rocket: its code and model are fetched only when the section comes near ---- */
-let RK=null;new IntersectionObserver((e,o)=>{if(!e.some(x=>x.isIntersecting))return;o.disconnect();const flat=()=>import('./rocket.js?v=1').then(m=>{if(E.room.classList.contains('flat'))return;E.room.classList.add('flat');$('.pin',E.room).innerHTML=`<div class="fl3"><h2>How a film gets made</h2><img src="rk/open.webp" alt=""><ol>${m.plain()}</ol></div>`});if(!gl||gl.getContext().isContextLost())return flat();
- const weak=LOW||(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4||navigator.connection?.saveData;
- import('./rocket.js?v=1').then(async m=>{const k=await m.mount({T,MARK,gl,gsap,sec:E.room,calm,fine,go,low:weak});RK=k;window.__rk=k;await k.start()}).catch(()=>{RK=null;flat()})},{rootMargin:'160% 0px'}).observe(E.room);
+let RK=null;new IntersectionObserver((e,o)=>{if(!e.some(x=>x.isIntersecting))return;o.disconnect();const flat=()=>import('./rocket.js?v=2').then(m=>{if(E.room.classList.contains('flat'))return;E.room.classList.add('flat');$('.pin',E.room).innerHTML=`<div class="fl3"><h2>How a film gets made</h2><img src="rk/open.webp" alt=""><ol>${m.plain()}</ol></div>`});if(!gl||gl.getContext().isContextLost())return flat();
+ const weak=LOW;
+ import('./rocket.js?v=2').then(async m=>{const k=await m.mount({T,MARK,gl,gsap,sec:E.room,calm,fine,go,low:weak});RK=k;window.__rk=k;await k.start()}).catch(()=>{RK=null;flat()})},{rootMargin:'160% 0px'}).observe(E.room);
 function frame(time,dt){dt=Math.min(dt,50)/1000;clock+=calm?0:dt;const y=scrollY,v=(y-ly)/Math.max(dt,.001)/vh;ly=y;vel=mix(vel,clamp(v,-6,6),.12);
  const RC={},rc=k=>RC[k]||(RC[k]=E[k].getBoundingClientRect()),vis=k=>{const r=rc(k);return r.top<vh&&r.bottom>0?r:null};let draw=false,draw3=false,r3=0,rk=0,ct=1e5,cb=-1;const box=r=>{ct=Math.min(ct,r.top);cb=Math.max(cb,r.bottom)};
  if(mob!==frame.m){frame.m=mob;cards.forEach(b=>b.removeAttribute('style'))}if(mob&&gl)ALL.forEach(m=>m.visible=false);
