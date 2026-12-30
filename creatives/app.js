@@ -80,9 +80,11 @@ const rectOf=m=>{const p=m.getWorldPosition(new T.Vector3()).project(cam),d=cam.
 let down=null;addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,a:wall?wall.ta:0};});
 addEventListener('pointermove',e=>{if(down&&wall&&!pageOpen)wall.ta=down.a+(e.clientX-down.x)/innerWidth*1.9});
 addEventListener('pointerup',e=>{const d=down;down=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>7||e.target.closest('button,a,form,.ap'))return;const m=hit(e.clientX,e.clientY);if(m)go('work-'+FILMS[(wall?m.userData2:SHOTS[m.i]).f].id,rectOf(m))});
-if(fine&&!calm){const qx=gsap.quickTo(cur,'x',{duration:.45,ease:'power3'}),qy=gsap.quickTo(cur,'y',{duration:.45,ease:'power3'});addEventListener('pointermove',e=>{qx(e.clientX);qy(e.clientY)});
+if(fine&&!calm){
  $$('[data-mag]').forEach(b=>{b.onpointermove=e=>{const r=b.getBoundingClientRect();gsap.to(b,{x:(e.clientX-r.left-r.width/2)*.25,y:(e.clientY-r.top-r.height/2)*.3,duration:.5})};b.onpointerleave=()=>gsap.to(b,{x:0,y:0,duration:.9,ease:'elastic.out(1,.45)'})})}
-const say=t=>{if(!fine||t===label)return;if(t)cur.textContent=t;label=t;gsap.to(cur,{scale:t?1:0,duration:.45,ease:t?'back.out(1.6)':'power3.in'})};
+/* one orange dot follows the mouse. In the opening it is drawn twice: blue behind the fox and a true negative on top, so it reads orange on white and flips the colours of the fox */
+const und=$('.und'),dot={x:0,y:0,s:0,on:0};if(fine)addEventListener('pointermove',e=>{if(!dot.on){dot.x=e.clientX;dot.y=e.clientY}dot.on=1},{passive:true});document.documentElement.addEventListener('pointerleave',()=>dot.on=0);
+const say=(t,s,neg,dt)=>{if(!fine)return;neg=neg&&dot.s>.16;if(t!==label){if(t)cur.textContent=t;cur.classList.toggle('say',!!t);label=t}cur.classList.toggle('neg',neg);const k=calm?1:1-Math.exp(-dt*16),q=1-Math.exp(-dt*(s>dot.s?9:13));dot.x+=(ptr.x-dot.x)*k;dot.y+=(ptr.y-dot.y)*k;dot.s+=((dot.on?s:0)-dot.s)*q;const m=`translate3d(${dot.x}px,${dot.y}px,0) scale(${dot.s<.004?0:dot.s})`;cur.style.transform=m;und.style.transform=neg?m:'scale(0)'};
 
 /* ---- pages: opened by the address, so Back works ---- */
 let from=null,pageOpen=false;const page=$('#page'),wEl=$('#wall');
@@ -119,10 +121,10 @@ function closeWall(){if(!wallOn())return;const w=wall;w.out=1;w.o=1;if(!calm)gsa
 const X={'films-documentary':{n:'Documentary',k:'Real stories',c:'FoxMerit',t:'Interviews, real places and one honest story. Our first documentary will be shown here.',bg:'#f16333',fg:'#0c0c0c',s:['o1']},'films-video-writing':{n:'Video writing',k:'Scripts',c:'FoxMerit',t:'The words behind the film: hook, script and scene plan. Our first scripts will be shown here.',bg:'#0c0c0c',fg:'#fff',s:['o0']}};
 let last='';function route(){const h=location.hash.slice(1),f=FILMS.find(f=>'work-'+f.id==h),c=CATS.find(c=>'films-'+c[0]==h);
  if(c&&c[4]){closePage();if(!wallOn())openWall(c)}else if(X[h]){closePage();closeWall();openPage(X[h])}else if(c){closePage();openPage({n:'Talking head',k:'Video editing',c:'FoxMerit',t:'Clean cuts, clear sound and graphics that help the story.',bg:'#fff',fg:'#0c0c0c',s:['talk']})}
- else if(f){if(!last.startsWith('films-'))closeWall();openPage(f)}else if(h=='play'){openPage({n:'Showreel',k:'Stand-in cut',c:'FoxMerit Creatives',t:'The final showreel is being made now. This short cut holds its place.',bg:'#0c0c0c',fg:'#fff',v:'film/showreel.mp4',wide:1,s:[]},1)}else{closePage();closeWall()}
+ else if(f){if(!last.startsWith('films-'))closeWall();openPage(f)}else if(h=='play'){openPage({n:'Showreel',k:'Stand-in cut',c:'FoxMerit Creatives',t:'The final showreel is being made now. This short cut holds its place.',bg:'#0c0c0c',fg:'#fff',v:'film/showreel.mp4?v=5',wide:1,s:[]},1)}else{closePage();closeWall()}
  const o=pageOpen||wallOn();document.body.classList.toggle('ov',o);lenis&&(o?lenis.stop():lenis.start());document.documentElement.style.overflow=o&&!lenis?'hidden':'';from=null;last=h}
 addEventListener('hashchange',route);$$('.x').forEach(b=>b.onclick=()=>{location.hash=pageOpen&&wall&&last.startsWith('work-')?'films-'+CATS.find(c=>c[1]==$('h2',wEl).textContent)[0]:'home'});addEventListener('keydown',e=>{if(e.key=='Escape'&&(pageOpen||wallOn()))$('.x',pageOpen?page:wEl).click();if(wall&&!pageOpen&&/Arrow(L|R)/.test(e.key))wall.ta+=e.key=='ArrowLeft'?.4:-.4});
-page.setAttribute('data-lenis-prevent','');$$('[data-play]').forEach(b=>b.onclick=()=>go('play',b.classList.contains('ap')&&prog(E.showreel)>.6?{left:0,top:0,right:innerWidth,bottom:vh}:b.getBoundingClientRect()));
+page.setAttribute('data-lenis-prevent','');$$('[data-play]').forEach(b=>b.onclick=()=>go('play',b.getBoundingClientRect()));
 /* ---- our contact details: fill in here ---- */
 const CONTACT={whatsapp:'+880 1725 772710',phone:'',email:'sadikraihan12@gmail.com'};/* numbers with country code, for example +880 1XXX XXXXXX */
 const dig=s=>s.replace(/\D/g,''),ready=!!(CONTACT.whatsapp||CONTACT.email);
@@ -138,47 +140,61 @@ const LAPS=4;$$('#names button').forEach((b,i)=>b.onclick=()=>{const c=prog(E.wo
 $$('#cats button').forEach((b,i)=>b.onclick=()=>{const c=prog(E.films)*(CATS.length-1);Math.abs(c-i)<.3?cards[i].click():jump(E.films,i/(CATS.length-1))});
 const nm=$$('#names li'),cl=$$('#cats li'),ob=$$('#obs img'),bgi=$('#films .bg'),st=$$('#steps li'),path=$('.ln path'),ap=$('.ap'),vid=$('.ap video'),sw=$$('.sw span'),nav=$$('nav a'),mark=(l,i)=>{if(l.i!==i){l.i=i;l.forEach((e,j)=>e.classList.toggle('on',i==j))}};
 
+/* showreel frame: starts exactly in the gap between the two words, ends as big as the screen allows, always 16:9 */
+const RL={},reel=()=>{RL.w=ap.offsetWidth;const m=innerWidth<=760,l=sw[0].offsetLeft+sw[0].offsetWidth,q=sw[1].offsetLeft;RL.w0=m?innerWidth*.66:Math.max((q-l)*.86,innerWidth*.16);RL.x0=m?0:(l+q)/2-innerWidth/2;return RL};
+addEventListener('resize',()=>RL.w=0);document.fonts.ready.then(()=>RL.w=0);
+/* real glass: the edge of each button bends what is behind it. Only Chrome and Edge draw this; others keep the plain glass */
+const bend=()=>{if(!('chrome' in window)||innerWidth<=760)return;const e=$('.pc'),w=e.offsetWidth,h=e.offsetHeight;if(!w||bend.k==w+'x'+h)return;bend.k=w+'x'+h;const R=h*.34,B=h*.36,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),d=g.createImageData(w,h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const px=x+.5-w/2,py=y+.5-h/2,qx=Math.abs(px)-w/2+R,qy=Math.abs(py)-h/2+R,mx=Math.max(qx,0),my=Math.max(qy,0),D=R-Math.hypot(mx,my)-Math.min(Math.max(qx,qy),0);let nx,ny;if(qx>0&&qy>0){const n=Math.hypot(qx,qy)||1;nx=qx/n;ny=qy/n}else if(qx>qy){nx=1;ny=0}else{nx=0;ny=1}const f=Math.pow(clamp(1-D/B),2.2),i=(y*w+x)*4;d.data[i]=128-Math.sign(px)*nx*f*127;d.data[i+1]=128-Math.sign(py)*ny*f*127;d.data[i+2]=128;d.data[i+3]=255}
+ g.putImageData(d,0,0);let s=$('#bend');if(!s){s=document.createElement('div');s.id='bend';s.style.cssText='position:absolute;width:0;height:0;overflow:hidden';document.body.append(s)}
+ s.innerHTML=`<svg width="0" height="0"><filter id="lens" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${h*.9}" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;document.body.classList.add('lens')};
+
 /* ---- the fox: sits on his phone, stands up when clicked ---- */
-const FX={s:'idle',t:0,z:0,tap:0,want:false},fb=$('#fxb'),pcs=$$('.pc'),LAND_AT=2.64,ZOOM_AT=1.25;
+const FX={s:'idle',t:0,z:0,tap:0,want:false},fb=$('#fxb'),pcs=$$('.pc'),LAND_AT=3.08,ZOOM_AT=.3;
 $('#mk2').setAttribute('d',MARK);if(!fine)$('.hint').textContent='Tap the fox';
 /* three short clips, each played from its own start. The last picture stays until the next clip has one ready, then they blend. */
 const V={};let cur3=null,turn=0;const nap=v=>{v.pause();if(v.currentTime)v.currentTime=0};
-if(!calm)for(const n of['idle','up','down']){const v=V[n]=document.createElement('video');v.muted=v.playsInline=v.hidden=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.preload='auto';v.loop=n=='idle';const u=`film/fox-${n}.mp4?v=4`;$('#top').append(v);fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{v.src=URL.createObjectURL(b)}).catch(()=>{v.src=u})}
+if(!calm)for(const n of['idle','up','down']){const v=V[n]=document.createElement('video');v.muted=v.playsInline=v.hidden=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.preload='auto';v.loop=n=='idle';const u=`film/fox-${n}${innerWidth<=760?'-s':''}.mp4?v=6`;$('#top').append(v);fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{v.src=URL.createObjectURL(b)}).catch(()=>{v.src=u})}
 const roll=n=>{const v=V[n];if(v===cur3)return;cur3=v;turn=1;for(const k in V)if(V[k]!==v)V[k].pause();if(v.currentTime)v.currentTime=0;v.playbackRate=n=='down'?1.25:1;v.play().catch(()=>{})};
 /* phones only let a film start after a real tap: the first tap unlocks all three */
 addEventListener('click',()=>{for(const k in V){const v=V[k];if(v!==cur3)v.play().then(()=>{if(v!==cur3)nap(v)}).catch(()=>{})}},{once:true,capture:true});
 const pg=(()=>{if(calm)return null;const cv=$('#fxc');if(innerWidth<=760){cv.width=1080;cv.height=1440}else{cv.width=1920;cv.height=2560}const g=cv.getContext('webgl',{premultipliedAlpha:true,alpha:true});if(!g)return null;const S=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);return o},p=g.createProgram();g.attachShader(p,S(g.VERTEX_SHADER,'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'));
- g.attachShader(p,S(g.FRAGMENT_SHADER,'precision highp float;uniform sampler2D A,B;uniform float m;varying vec2 v;const vec2 P=vec2(720.,1920.);'+
+ g.attachShader(p,S(g.FRAGMENT_SHADER,'precision highp float;uniform sampler2D A,B;uniform float m;varying vec2 v;const vec2 P=vec2('+(innerWidth<=760?'1800.,1200.':'2496.,1664.')+');'+
  /* smooth outline first, then a steep step: a clean sharp edge at any size */
- 'float al(sampler2D t,vec2 u){vec2 p=u*P-.5,f=fract(p);p-=f;vec4 x=vec4(p.x-.5,p.x+1.5,p.y-.5,p.y+1.5);vec2 g=1.-f,f2=f*f,g2=g*g,w0=g2*g/6.,w1=2./3.-.5*f2*(2.-f),w2=2./3.-.5*g2*(2.-g),w3=f2*f/6.;vec2 s0=w0+w1,s1=w2+w3,o0=(p-.5+w1/s0),o1=(p+1.5+w3/s1);o0.y=max(o0.y,962.);o1.y=max(o1.y,962.);'+
+ 'float al(sampler2D t,vec2 u){vec2 p=u*P-.5,f=fract(p);p-=f;vec4 x=vec4(p.x-.5,p.x+1.5,p.y-.5,p.y+1.5);vec2 g=1.-f,f2=f*f,g2=g*g,w0=g2*g/6.,w1=2./3.-.5*f2*(2.-f),w2=2./3.-.5*g2*(2.-g),w3=f2*f/6.;vec2 s0=w0+w1,s1=w2+w3,o0=(p-.5+w1/s0),o1=(p+1.5+w3/s1);o0.x=max(o0.x,P.x*.5+2.);o1.x=max(o1.x,P.x*.5+2.);'+
  'return (texture2D(t,vec2(o0.x,o0.y)/P).g*s0.x+texture2D(t,vec2(o1.x,o0.y)/P).g*s1.x)*s0.y+(texture2D(t,vec2(o0.x,o1.y)/P).g*s0.x+texture2D(t,vec2(o1.x,o1.y)/P).g*s1.x)*s1.y;}'+
- 'vec3 px(sampler2D t,vec2 u){return texture2D(t,vec2(u.x,min(u.y,.4992))).rgb;}'+
- 'vec4 pic(sampler2D t){vec2 u=vec2(v.x,v.y*.5),d=1./P;vec3 c=px(t,u),s=px(t,u+vec2(d.x,0.))+px(t,u-vec2(d.x,0.))+px(t,u+vec2(0.,d.y))+px(t,u-vec2(0.,d.y));c=clamp(c+(c-s*.25)*.9,0.,1.);float a=smoothstep(.36,.72,al(t,vec2(v.x,.5+v.y*.5)));return vec4(c*a,a);}'+
+ 'vec3 px(sampler2D t,vec2 u){return texture2D(t,vec2(min(u.x,.4992),u.y)).rgb;}'+
+ 'vec4 pic(sampler2D t){vec2 u=vec2(v.x*.5,v.y),d=1./P;vec3 c=px(t,u),s=px(t,u+vec2(d.x,0.))+px(t,u-vec2(d.x,0.))+px(t,u+vec2(0.,d.y))+px(t,u-vec2(0.,d.y));c=clamp(c+(c-s*.25)*.5,0.,1.);float a=smoothstep(.18,.8,al(t,vec2(.5+v.x*.5,v.y)));return vec4(c*a,a);}'+
  'void main(){vec4 b=pic(B);gl_FragColor=m<1.?mix(pic(A),b,m):b;}'));
  g.bindAttribLocation(p,0,'a');g.linkProgram(p);g.useProgram(p);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
  const tx=[0,1].map(()=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);for(const[k,x]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,x);return t}),uA=g.getUniformLocation(p,'A'),uB=g.getUniformLocation(p,'B'),uM=g.getUniformLocation(p,'m');
  let now=0,k0=-1,m=1;cv.addEventListener('webglcontextlost',()=>{FX.on=0;FX.lost=1;$('.sit').style.visibility=''});
  return dt=>{const v=cur3;if(!v||FX.lost)return;let d=m<1;if(d)m=Math.min(1,m+dt/.2);
-  if(v.readyState>=2&&!v.seeking){const k=Math.floor(v.currentTime*30+.5)+(v.ended?.5:0);/* only when the film has a new picture */
+  if(v.readyState>=2&&!v.seeking){const k=Math.floor(v.currentTime*60+.5)+(v.ended?.5:0);/* only when the film has a new picture */
    if(turn||k!==k0){if(turn){turn=0;if(FX.on){now^=1;m=0}for(const n in V)if(V[n]!==v)nap(V[n])}k0=k;g.activeTexture(g.TEXTURE0+now);g.bindTexture(g.TEXTURE_2D,tx[now]);g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,v);d=true}}
   if(!d||k0<0)return;g.uniform1i(uB,now);g.uniform1i(uA,now^1);g.uniform1f(uM,m*m*(3-2*m));g.drawArrays(g.TRIANGLE_STRIP,0,4);if(!FX.on){FX.on=1;$('.sit').style.visibility='hidden'}}})();
 const small=()=>innerWidth<=760||innerWidth<=vh,spot=()=>{const f=$('#fx'),z=small()?3.05:3.4,w=f.offsetWidth,q=f.offsetHeight,L=f.offsetLeft-w/2,T=f.offsetTop,s=$('#pcs').style;s.setProperty('--pw',.1075*w*z+'px');s.setProperty('--ph',.165*q*z+'px');return{scale:z,x:innerWidth/2-(L+.34*w)+.003*w*z,y:vh/2-(T+.34*q)-.0055*q*z}};
 const fromPhone=e=>{const p=$('#top').getBoundingClientRect(),r=e.getBoundingClientRect();return{x:innerWidth/2-(r.left+r.width/2),y:vh/2+p.top-(r.top+r.height/2)}};
-/* camera: creeps, reaches top speed as the phone swings out, then lands softly */
-const PEAK=t=>t<.66?.72*Math.pow(t/.66,3.2):1-.28*Math.pow(1-(t-.66)/.34,4.24);
+/* camera: one long move made by hand. Zoom and travel each have their own speed curve (a soft hill: no jolt at the start, the top or the end).
+   Zoom grows by equal steps for the eye; the travel to the phone starts later, so we stay with the fox while he stands up. */
+const hill=(a,b)=>{const n=240,l=[0];for(let i=1;i<=n;i++){const x=(i-.5)/n;l.push(l[i-1]+Math.pow(x,a)*Math.pow(1-x,b))}return t=>{const x=clamp(t)*n,i=Math.min(n-1,x|0);return(l[i]+(l[i+1]-l[i])*(x-i))/l[n]}};
+const CAM={z:0,v:0,X:0,Y:0},IN_Z=hill(2.4,2),IN_V=hill(4.4,2.6),OUT_Z=hill(1.5,2.2),OUT_V=hill(1.9,2.4),PEAK=hill(1.6,1.6);
+const shot=()=>gsap.set('.cam',{scale:Math.exp(CAM.z),x:CAM.X*CAM.v,y:CAM.Y*CAM.v});
+function fly(on,d){const s=on?spot():0,z=CAM.z,v=CAM.v,Z=on?Math.log(s.scale):0,V=on?1:0,q=on?IN_Z:OUT_Z,w=on?IN_V:OUT_V,k={t:0};if(on){CAM.X=s.x;CAM.Y=s.y}gsap.killTweensOf('.cam');CAM.tw?.kill();if(!d){CAM.z=Z;CAM.v=V;return shot()}
+ CAM.tw=gsap.to(k,{t:1,duration:d,ease:'none',onUpdate(){CAM.z=z+(Z-z)*q(k.t);CAM.v=v+(V-v)*w(k.t);shot()}})}
 const bar=(on,d=0)=>gsap.to('header',{yPercent:on?0:-140,autoAlpha:on?1:0,duration:calm?0:.9,delay:d,ease:on?'power3.out':'power2.inOut',overwrite:true});
-const zoomIn=d=>{const s=spot();gsap.to('.cam',{...s,duration:d,ease:PEAK,overwrite:true});gsap.to('h1 .a',{opacity:0,scale:1.35,duration:d,ease:PEAK,overwrite:true});gsap.to('.cre,.hi,.hint',{autoAlpha:0,y:30,duration:d*.45,ease:'power2.in',overwrite:true});gsap.fromTo('.glow',{scale:.5},{opacity:.55,scale:1,duration:d*1.5,ease:'power2.out',overwrite:true})};
-function reveal(){FX.s='open';fb.setAttribute('aria-expanded','true');fb.dataset.cur='Sit down';const q=calm?0:1;
+const zoomIn=d=>{fly(1,d);gsap.to('h1 .a',{opacity:0,scale:1.35,duration:d*.8,ease:PEAK,overwrite:true});gsap.to('.cre,.hi,.hint',{autoAlpha:0,y:30,duration:d*.3,ease:'power2.in',overwrite:true});gsap.fromTo('.glow',{scale:.5},{opacity:.8,scale:1,duration:d,ease:PEAK,overwrite:true})};
+function reveal(){bend();FX.s='open';fb.setAttribute('aria-expanded','true');const q=calm?0:1;
  gsap.killTweensOf(['.scr','.scr>*','.cam .up']);gsap.timeline().to('.scr',{opacity:1,duration:.12*q}).fromTo('.scr svg',{scale:.4,opacity:0},{scale:1,opacity:1,duration:.55*q,ease:'back.out(1.8)'},.04).fromTo('.scr b',{y:'30%',opacity:0},{y:0,opacity:1,duration:.5*q,ease:'expo.out'},.16*q);
  gsap.to('.cam .up',{opacity:1,duration:.1*q});gsap.to('#fxc',{opacity:0,duration:.12*q,delay:.08*q});gsap.set(pcs,{clearProps:'transform,opacity'});gsap.set('#pcs',{visibility:'visible'});
  const P=.72*q;/* camera lands, our name shows, then the choices glide out from the screen to its sides */
  pcs.forEach((e,i)=>{const f=fromPhone(e),w=P+[0,.07,.14,.21,.3][i]*q;gsap.fromTo(e,{x:f.x,y:f.y,scale:.3,opacity:0,rotationY:0,transformPerspective:900},{opacity:1,duration:.4*q,delay:w,ease:'sine.out'});gsap.fromTo(e,{rotationY:[34,-34,34,-34,0][i]},{rotationY:0,duration:1.25*q,delay:w,ease:'expo.out'});gsap.to(e,{x:0,y:0,scale:1,duration:1.25*q,delay:w,ease:'expo.out',onComplete:()=>gsap.set(e,{clearProps:'transform'})})});
  gsap.to('.scr>*',{opacity:.9,duration:.9*q,delay:P+.25*q,ease:'sine.inOut'})}
-function stand(){if(FX.s!='idle')return;say('');bar(0,.15);gsap.to('.hint',{autoAlpha:0,scale:.8,duration:.25,overwrite:true});if(calm||!pg||!FX.on){zoomIn(calm?0:.9);gsap.to('.sit',{opacity:0,duration:.3});$('#fxc').style.opacity=0;reveal();return}
- FX.s='up';FX.t=FX.z=0;roll('up');gsap.fromTo('.cam',{scaleY:.992},{scaleY:1,duration:.4,ease:'back.out(3)'})}
-function sit(){if(FX.s!='open')return;fb.setAttribute('aria-expanded','false');fb.dataset.cur='Click me';FX.s='down';FX.t=0;bar(1,.75);const q=calm?0:1;
+function stand(){if(FX.s!='idle')return;bar(0,.15);gsap.to('.hint',{autoAlpha:0,scale:.8,duration:.25,overwrite:true});if(calm||!pg||!FX.on){zoomIn(calm?0:.9);gsap.to('.sit',{opacity:0,duration:.3});$('#fxc').style.opacity=0;reveal();return}
+ FX.s='up';FX.t=FX.z=0;roll('up')}
+function sit(){if(FX.s!='open')return;fb.setAttribute('aria-expanded','false');FX.s='down';FX.t=0;bar(1,.75);const q=calm?0:1;
  pcs.forEach((e,i)=>{gsap.killTweensOf(e);const f=fromPhone(e),cx=gsap.getProperty(e,'x'),cy=gsap.getProperty(e,'y');gsap.to(e,{x:f.x+cx,y:f.y+cy,scale:.3,opacity:0,duration:.42*q,delay:(4-i)*.045*q,ease:'power3.in'})});
- gsap.killTweensOf(['.scr','.scr>*','.cam .up']);gsap.set('.cam .up',{opacity:1});gsap.delayedCall(.62*q,()=>{gsap.set('#pcs',{visibility:'hidden'});gsap.to('.scr',{opacity:0,duration:.2*q});gsap.to('.cam',{scale:1,x:0,y:0,duration:1.1*q,ease:'power3.inOut',overwrite:true});gsap.to('.glow',{opacity:0,scale:.6,duration:.9*q,overwrite:true});gsap.to('h1 .a',{opacity:1,scale:1,duration:1*q,ease:'power2.inOut',overwrite:true});gsap.to('.hint',{autoAlpha:1,y:0,scale:1,duration:.5*q,delay:3.4*q,overwrite:true});gsap.to('.cre,.hi',{autoAlpha:1,y:0,scale:1,duration:.8*q,delay:.5*q,ease:'power3.out',overwrite:true});
+ gsap.killTweensOf(['.scr','.scr>*','.cam .up']);gsap.set('.cam .up',{opacity:1});gsap.delayedCall(.62*q,()=>{gsap.set('#pcs',{visibility:'hidden'});gsap.to('.scr',{opacity:0,duration:.2*q});fly(0,1.9*q);gsap.to('.glow',{opacity:0,scale:.6,duration:.9*q,overwrite:true});gsap.to('h1 .a',{opacity:1,scale:1,duration:1*q,ease:'power2.inOut',overwrite:true});gsap.to('.hint',{autoAlpha:1,y:0,scale:1,duration:.5*q,delay:3.4*q,overwrite:true});gsap.to('.cre,.hi',{autoAlpha:1,y:0,scale:1,duration:.8*q,delay:.5*q,ease:'power3.out',overwrite:true});
   if(calm||!pg||!FX.on){gsap.set('.cam .up',{opacity:0});gsap.set('.sit',{opacity:1});$('#fxc').style.opacity='';rest();return}
   roll('down');gsap.set('#fxc',{opacity:1});gsap.to('.cam .up',{opacity:0,duration:.16,overwrite:true})})}
 /* a tap in the middle of a move is kept and done as soon as the move lands; a quick double tap counts once */
@@ -188,7 +204,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape'&&!pageOpen&&!wall)sit()});
 pcs.forEach(e=>e.onclick=v=>{v.preventDefault();const h=e.getAttribute('href').slice(1);h.startsWith('films-')?go(h,e.getBoundingClientRect(),e,{v:e.matches(':hover')?'#f16333':PEARL}):to($('#'+h))});
 /* runs every frame, also when the fox is off screen. Each move has a time limit, so it can never stay stuck */
 function foxMove(dt){const v=cur3;FX.t+=dt;if(!v)return;if((FX.s=='up'||FX.s=='down')&&v.paused&&!v.ended&&(FX.n=(FX.n|0)+1)%20==0)v.play().catch(()=>{});
- if(FX.s=='up'){const t=v.ended?9:v.currentTime;if(!FX.z&&(t>=ZOOM_AT||FX.t>2.2)){FX.z=1;zoomIn(1.8)}if(t>=LAND_AT||FX.t>4.2){reveal();if(FX.want){FX.want=false;gsap.delayedCall(1.3,sit)}}}
+ if(FX.s=='up'){const t=v.ended?9:v.currentTime;if(!FX.z&&(t>=ZOOM_AT||FX.t>1.4)){FX.z=1;zoomIn(3.3)}if(t>=LAND_AT||FX.t>4.6){reveal();if(FX.want){FX.want=false;gsap.delayedCall(1.3,sit)}}}
  else if(FX.s=='down'&&(v===V.down&&v.ended||FX.t>5.8))rest()}
 function foxTick(r,dt){foxMove(dt);const live=r&&!pageOpen&&!wall;if(!live){if(cur3&&!cur3.paused&&FX.s=='idle')cur3.pause();if(!r&&FX.s=='open')sit();return}
  const p=clamp(-r.top/vh);if(FX.s=='open'&&p>.22)sit();
@@ -278,7 +294,7 @@ function frame(time,dt){dt=Math.min(dt,50)/1000;clock+=calm?0:dt;const y=scrollY
  if(wall){if(gl){PG.visible=false;wall.a=mix(wall.a,wall.ta,.09);wallScene();draw=true}}
  else{
   foxTick(r=vis('top'),dt);
-  if(r=vis('showreel')){const p=prog(E.showreel),e=sm(clamp(p*1.5)),mx=mob?12:33,my=mob?36:30;ap.style.clipPath=`inset(${my*(1-e)}% ${mx*(1-e)}% ${my*(1-e)}% ${mx*(1-e)}% round ${40*(1-e)}px)`;vid.style.transform=`scale(${1.25-.25*e})`;const s=e*(mob?90:40);sw[0].style.transform=`translateX(${-s}vw)`;sw[1].style.transform=`translateX(${s}vw)`;if(vid.paused&&!pageOpen)vid.play().catch(()=>{})}else if(!vid.paused)vid.pause();
+  if(r=vis('showreel')){const e=sm(clamp(prog(E.showreel)*1.35)),z=RL.w?RL:reel(),w=mix(z.w0,z.w,e),x=mix(z.x0,0,e),s=w/z.w;ap.style.transform=`translate(-50%,-50%) translate3d(${x}px,0,0) scale(${s})`;ap.style.borderRadius=mix(22,mob?22:34,e)/s+'px';const g=mob?e*90*innerWidth/100:0;sw[0].style.transform=`translate3d(${mob?-g:x-w/2-(z.x0-z.w0/2)-e*60}px,0,0)`;sw[1].style.transform=`translate3d(${mob?g:x+w/2-(z.x0+z.w0/2)+e*60}px,0,0)`;if(vid.paused&&!pageOpen)vid.play().catch(()=>{})}else if(!vid.paused)vid.pause();
   if((r=vis('work'))&&mob)swipe($('#mw'),mwc,DOT[0]);else if(r){box(r);const p=prog(E.work),c=p*LAPS;sel=c;mark(nm,mod(Math.round(c),5));const off=r.top>0?r.top:Math.min(0,r.bottom-vh);if(gl){const s=mob?1.25:Math.min(2.05,W/5.6);helix(c,{q:1,al:1,bg:'#f4f4f5',tilt:-.3,s,x:mob?0:W*.2,y:-off/vh*H+(mob?.55:0)});draw=true}}
   if((r=vis('films'))&&mob)swipe($('#hub'),cards.slice(0,CATS.length),DOT[1],1);else if(r){const p=prog(E.films),c=p*(CATS.length-1);mark(cl,Math.round(c));bgi.style.transform=`translate3d(${mo.x*-1.4}%,${(p-.5)*-5}%,0)`;const n=cards.length,A=mob?26:27;cards.forEach((b,i)=>{const d=wrap(i-c,n),a=d*A;b.style.visibility=Math.abs(a)>110?'hidden':'';b.style.zIndex=50-Math.round(Math.abs(d)*4);b.style.transform=mob?`rotate(${a}deg) translateY(-150vw)`:`rotate(${-a}deg) translateX(-62vw)`})}
   if(r=vis('room')){const p=prog(E.room),raw=p*(STEPS.length-1),c=Math.floor(raw)+sm(clamp((raw%1-.34)/.32)),off=r.top>0?r.top:Math.min(0,r.bottom-vh);st.forEach((e,i)=>{const d=i-c;const k=Math.max(0,Math.abs(d)-.18);e.style.opacity=clamp(1-k*2.6);e.style.transform=`translateY(${d*.9}em)`;const o=ob[i];o.style.opacity=clamp(1.15-Math.abs(d)*1.9);o.style.visibility=Math.abs(d)>.7?'hidden':'';o.style.transform=`translate3d(${mo.x*-16}px,${d*34+mo.y*-1}vh,0) rotate(${d*-38+mo.x*3}deg) scale(${1-Math.abs(d)*.35})`});path.style.strokeDashoffset=1-clamp(p*1.06);DOT[2](Math.round(c));if(gl&&!mob){box(r);room(raw*1.25+.5,-off/vh*H,1);draw=true}}
@@ -287,7 +303,7 @@ function frame(time,dt){dt=Math.min(dt,50)/1000;clock+=calm?0:dt;const y=scrollY
   const dk=(E.room.getBoundingClientRect().top<50&&E.room.getBoundingClientRect().bottom>50)||(E.plan.getBoundingClientRect().top<50&&E.plan.getBoundingClientRect().bottom>50)||(E.end.getBoundingClientRect().top<50);document.body.classList.toggle('dk',dk);
   nav.forEach(a=>{const q=$(a.getAttribute('href')).getBoundingClientRect();a.classList.toggle('on',q.top<vh/2&&q.bottom>vh/2)})}
  if(gl){draw=draw||draw3;if(!draw)M.concat(RF).forEach(m=>m.visible=false),PG.visible=false;if(draw&&!pageOpen||draw!==frame.d||wall)gl.render(scene,cam);frame.d=draw;const gs=$('#gl').style;gs.visibility=draw?'':'hidden';gs.opacity=wall&&wall.out?wall.o:'';gs.clipPath=wall?wG.clip:cb<0?'':`inset(${Math.max(0,ct)}px 0 ${Math.max(0,vh-cb)}px 0)`}
- if(fine){let l='';const e=document.elementFromPoint(ptr.x,ptr.y);if(e&&!pageOpen){const q=e.closest('[data-cur]');if(q)l=q.dataset.cur;else if(!e.closest('a,button,form')){if((frame.n=(frame.n|0)+1)%4==0)frame.h=!!hit(ptr.x,ptr.y);l=frame.h?'Open':''}}say(l)}
+ if(fine){let l='',s=.13,neg=false;const e=dot.on&&document.elementFromPoint(ptr.x,ptr.y);if(e&&!pageOpen){const q=e.closest('[data-cur]');neg=!wall&&!!e.closest('#top');if(q)l=q.dataset.cur;else if(e===fb)s=FX.s=='idle'?1:.13;else if(e.closest('a,button,form'))s=0;else if(!neg){if((frame.n=(frame.n|0)+1)%4==0)frame.h=!!hit(ptr.x,ptr.y);l=frame.h?'Open':''}if(l)s=.66}else s=0;say(l,s,neg,dt)}
 }
 gsap.ticker.add(frame);
 
