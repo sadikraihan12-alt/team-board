@@ -172,7 +172,7 @@ const bend=()=>{if(!('chrome' in window)||LOW||tall())return;const e=$('.pc'),w=
  s.innerHTML=`<svg width="0" height="0"><filter id="lens" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="${w}" height="${h}" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${h*.9}" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;document.body.classList.add('lens')};
 
 /* ---- the fox: sits on his phone, stands up when clicked ---- */
-const FX={s:'idle',t:0,z:0,tap:0,want:false},fb=$('#fxb'),pcs=$$('.pc'),LAND_AT=3.08,ZOOM_AT=.3;
+const FX={s:'idle',t:0,z:0,tap:0,want:false},fb=$('#fxb'),pcs=$$('.pc'),ZOOM_AT=.3;
 $('#mk2').setAttribute('d',MARK);if(!fine)$('.hint').textContent='Tap the fox';
 /* three short clips, each played from its own start. The last picture stays until the next clip has one ready, then they blend. */
 const FPS=LOW?30:60;/* phones get lighter clips and lighter drawing */
@@ -199,7 +199,7 @@ const pg=(()=>{if(calm)return null;const cv=$('#fxc');if(LOW){cv.width=1080;cv.h
   if(v.readyState>=2&&!v.seeking){const k=Math.floor(v.currentTime*FPS+.5)+(v.ended?.5:0);/* only when the film has a new picture */
    if(turn||k!==k0){if(turn){turn=0;if(FX.on){now^=1;m=0}for(const n in V)if(V[n]!==v)nap(V[n])}k0=k;g.activeTexture(g.TEXTURE0+now);g.bindTexture(g.TEXTURE_2D,tx[now]);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,v);d=true}}
   if(!d||k0<0)return;g.uniform1i(uB,now);g.uniform1i(uA,now^1);g.uniform1f(uM,m*m*(3-2*m));g.drawArrays(g.TRIANGLE_STRIP,0,4);if(!FX.on){FX.on=1;$('.sit').style.visibility='hidden'}}})();
-const small=()=>tall()||innerWidth<=innerHeight,spot=()=>{const f=$('#fx'),z=small()?3.05:3.4,w=f.offsetWidth,q=f.offsetHeight,L=f.offsetLeft-w/2,T=f.offsetTop,s=$('#pcs').style;s.setProperty('--pw',.1075*w*z+'px');s.setProperty('--ph',.165*q*z+'px');return{scale:z,x:innerWidth/2-(L+.34*w)+.003*w*z,y:innerHeight/2-(T+.34*q)-.0055*q*z}};
+const small=()=>tall()||innerWidth<=innerHeight,spot=()=>{const f=$('#fx'),z=small()?3.05:3.4,w=f.offsetWidth,q=f.offsetHeight,L=f.offsetLeft-w/2,T=f.offsetTop,s=$('#pcs').style;s.setProperty('--pw',.1075*w*z+'px');s.setProperty('--ph',.165*q*z+'px');return{scale:z,x:innerWidth/2-(L+.34*w)-.001*w*z,y:innerHeight/2-(T+.34*q)-.001*q*z}};
 const fromPhone=e=>{const p=$('#top').getBoundingClientRect(),r=e.getBoundingClientRect();return{x:innerWidth/2-(r.left+r.width/2),y:vh/2+p.top-(r.top+r.height/2)}};
 /* camera: one long move made by hand. Zoom and travel each have their own speed curve (a soft hill: no jolt at the start, the top or the end).
    Zoom grows by equal steps for the eye; the travel to the phone starts later, so we stay with the fox while he stands up. */
@@ -212,9 +212,9 @@ const bar=(on,d=0)=>gsap.to('header',{yPercent:on?0:-140,autoAlpha:on?1:0,durati
 const zoomIn=d=>{fly(1,d);gsap.to('h1 .a',{opacity:0,scale:1.35,duration:d*.8,ease:PEAK,overwrite:true});gsap.to('.cre,.hi,.hint',{autoAlpha:0,y:30,duration:d*.3,ease:'power2.in',overwrite:true});gsap.fromTo('.glow',{scale:.5},{opacity:.8,scale:1,duration:d,ease:PEAK,overwrite:true})};
 const still=on=>$('.cam').classList.toggle('mv',!on);still(false);
 function reveal(){bend();still(true);FX.s='open';fb.setAttribute('aria-expanded','true');const q=calm?0:1;
- gsap.killTweensOf(['.scr','.scr>*','.cam .up']);gsap.timeline().to('.scr',{opacity:1,duration:.12*q}).fromTo('.scr svg',{scale:.4,opacity:0},{scale:1,opacity:1,duration:.55*q,ease:'back.out(1.8)'},.04).fromTo('.scr b',{y:'30%',opacity:0},{y:0,opacity:1,duration:.5*q,ease:'expo.out'},.16*q);
- gsap.to('.cam .up',{opacity:1,duration:.1*q});gsap.to('#fxc',{opacity:0,duration:.12*q,delay:.08*q});gsap.set(pcs,{clearProps:'transform,opacity'});gsap.set('#pcs',{visibility:'visible'});
- const P=.72*q;/* camera lands, our name shows, then the choices glide out from the screen to its sides */
+ gsap.killTweensOf(['.scr','.scr>*','.cam .up']);gsap.timeline().to('.scr',{opacity:1,duration:.5*q,ease:'sine.inOut'}).fromTo('.scr svg',{scale:.4,opacity:0},{scale:1,opacity:1,duration:.7*q,ease:'back.out(1.4)'},.2*q).fromTo('.scr b',{y:'30%',opacity:0},{y:0,opacity:1,duration:.7*q,ease:'expo.out'},.32*q);
+ /* the still lies exactly on the last picture of the clip: blend slowly on top, then take the film away unseen */gsap.to('.cam .up',{opacity:1,duration:.5*q,ease:'sine.inOut'});gsap.to('#fxc',{opacity:0,duration:.15*q,delay:.5*q});gsap.set(pcs,{clearProps:'transform,opacity'});gsap.set('#pcs',{visibility:'visible'});
+ const P=.85*q;/* camera lands, our name shows, then the choices glide out from the screen to its sides */
  pcs.forEach((e,i)=>{const f=fromPhone(e),w=P+[0,.07,.14,.21,.3][i]*q;gsap.fromTo(e,{x:f.x,y:f.y,scale:.3,opacity:0,rotationY:0,transformPerspective:900},{opacity:1,duration:.4*q,delay:w,ease:'sine.out'});gsap.fromTo(e,{rotationY:[34,-34,34,-34,0][i]},{rotationY:0,duration:1.25*q,delay:w,ease:'expo.out'});gsap.to(e,{x:0,y:0,scale:1,duration:1.25*q,delay:w,ease:'expo.out',onComplete:()=>gsap.set(e,{clearProps:'transform'})})});
  gsap.to('.scr>*',{opacity:.9,duration:.9*q,delay:P+.25*q,ease:'sine.inOut'})}
 function stand(){if(FX.s!='idle')return;bar(0,.15);gsap.to('.hint',{autoAlpha:0,scale:.8,duration:.25,overwrite:true});if(calm||!pg||!FX.on||!has('up')){zoomIn(calm?0:.9);gsap.to('.sit',{opacity:0,duration:.3});$('#fxc').style.opacity=0;reveal();return}
@@ -223,7 +223,7 @@ function sit(){if(FX.s!='open')return;fb.setAttribute('aria-expanded','false');F
  pcs.forEach((e,i)=>{gsap.killTweensOf(e);const f=fromPhone(e),cx=gsap.getProperty(e,'x'),cy=gsap.getProperty(e,'y');gsap.to(e,{x:f.x+cx,y:f.y+cy,scale:.3,opacity:0,duration:.42*q,delay:(4-i)*.045*q,ease:'power3.in'})});
  gsap.killTweensOf(['.scr','.scr>*','.cam .up']);gsap.set('.cam .up',{opacity:1});gsap.delayedCall(.62*q,()=>{gsap.set('#pcs',{visibility:'hidden'});gsap.to('.scr',{opacity:0,duration:.2*q});fly(0,1.9*q);gsap.to('.glow',{opacity:0,scale:.6,duration:.9*q,overwrite:true});gsap.to('h1 .a',{opacity:1,scale:1,duration:1*q,ease:'power2.inOut',overwrite:true});gsap.to('.hint',{autoAlpha:1,y:0,scale:1,duration:.5*q,delay:3.4*q,overwrite:true});gsap.to('.cre,.hi',{autoAlpha:1,y:0,scale:1,duration:.8*q,delay:.5*q,ease:'power3.out',overwrite:true});
   if(calm||!pg||!FX.on||!has('down')){gsap.killTweensOf('#fxc');gsap.set('.cam .up',{opacity:0});gsap.set('.sit',{opacity:1});$('#fxc').style.opacity='';if(has('idle'))roll('idle');rest();return}
-  roll('down');gsap.set('#fxc',{opacity:1});gsap.to('.cam .up',{opacity:0,duration:.16,overwrite:true});gsap.delayedCall(.2,()=>FX.s=='down'&&still(false))})}
+  roll('down');gsap.set('#fxc',{opacity:1});gsap.to('.cam .up',{opacity:0,duration:.3,ease:'sine.inOut',overwrite:true});gsap.delayedCall(.32,()=>FX.s=='down'&&still(false))})}
 /* a tap in the middle of a move is kept and done as soon as the move lands; a quick double tap counts once */
 const rest=()=>{FX.s='idle';if(FX.want){FX.want=false;stand()}};
 fb.onclick=()=>{const n=performance.now();if(n-FX.tap<350)return;FX.tap=n;if(FX.s=='idle')stand();else if(FX.s=='open')sit();else{FX.want=!FX.want;$('#fx').animate?.({scale:['.98','1']},{duration:420,easing:'cubic-bezier(.3,1.6,.5,1)'})}};
@@ -231,13 +231,13 @@ addEventListener('keydown',e=>{if(e.key=='Escape'&&!pageOpen&&!wall)sit()});
 pcs.forEach(e=>e.onclick=v=>{v.preventDefault();const h=e.getAttribute('href').slice(1);h.startsWith('films-')?go(h,e.getBoundingClientRect(),e,{v:e.matches(':hover')?'#f16333':PEARL}):to($('#'+h))});
 /* runs every frame, also when the fox is off screen. Each move has a time limit, so it can never stay stuck */
 function foxMove(dt){const v=cur3;FX.t+=dt;if(!v)return;if((FX.s=='up'||FX.s=='down')&&v.paused&&!v.ended&&(FX.n=(FX.n|0)+1)%20==0)v.play().catch(()=>{});
- if(FX.s=='up'){const t=v.ended?9:v.currentTime;if(!FX.z&&(t>=ZOOM_AT||FX.t>1.4)){FX.z=1;zoomIn(LOW?2.85:3.3)}if(t>=LAND_AT||FX.t>4.6){reveal();if(FX.want){FX.want=false;gsap.delayedCall(1.3,sit)}}}
+ if(FX.s=='up'){const t=v.ended?9:v.currentTime;if(!FX.z&&(t>=ZOOM_AT||FX.t>1.4)){FX.z=1;zoomIn(3.5)}if(t>=9||FX.t>4.6){reveal();if(FX.want){FX.want=false;gsap.delayedCall(1.3,sit)}}}
  else if(FX.s=='down'&&(v===V.down&&v.ended||FX.t>5.8))rest()}
 function foxTick(r,dt){foxMove(dt);const live=r&&!pageOpen&&!wall&&!(LOW&&FX.s=='idle'&&r.bottom<vh*.4);if(!live){if(FX.br){FX.br.kill();FX.br=0}if(cur3&&!cur3.paused&&FX.s=='idle')cur3.pause();if(!r&&FX.s=='open')sit();return}
  const p=clamp(-r.top/vh);if(FX.s=='open'&&p>.22)sit();
  if(LOW&&FX.on&&FX.s=='idle'){if(cur3&&!cur3.paused)cur3.pause();if(!FX.br)FX.br=gsap.fromTo('#fxc',{scaleY:1},{scaleY:1.006,duration:1.7,ease:'sine.inOut',repeat:-1,yoyo:true})}/* phones: one still picture that breathes, no film running */
  if(FX.s=='idle'&&!calm&&!(LOW&&FX.on)){roll('idle');if(cur3.paused&&(FX.n=(FX.n|0)+1)%20==0)cur3.play().catch(()=>{})}
- if(pg&&FX.s!='open')pg(dt)
+ if(pg)pg(dt)
  $('#fx').style.transform=`translate3d(calc(-50% + ${mo.x*-9}px),${p*9}vh,0)`;$('h1').style.transform=`translate3d(${mo.x*14}px,${p*24}vh,0)`;$('#pcs').style.transform=`translate3d(${mo.x*10}px,${mo.y*7}px,0)`}
 
 /* ---- glass dice plan ---- change prices here ---- */
