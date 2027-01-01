@@ -2,7 +2,7 @@
 import { api, LIVE } from './api.js';
 import { addDays, moveMonth, lastDay, satColumn, dhakaDate, smallPicture, STATUS, short, monthName, at, ticking, hm } from './util.js';
 import { layout, login, publicForm, sent, WINDOWS, reportWork, live, isLate, personOf, timeLine } from './pages.js';
-import { TIME_WINDOWS, running } from './today.js';
+import { TIME_WINDOWS, running, canCheckIn } from './today.js';
 import './fresh.js';
 
 const app = document.getElementById('app'), dlg = document.getElementById('dlg');
@@ -158,7 +158,10 @@ const ACTIONS = {
   closeLink: async id => { await api.edit('request_links', 'link_id', +id, { is_active: false }); await refresh(); toast('This link no longer works'); },
   copyLink: token => copy(`${S.base}#r-${token}`, 'Link copied'),
   // Today: the timer, the week and time off
-  startWork: async () => { await api.call('start_work', {}); await refresh(); toast('Timer started. Have a good day!'); },
+  startWork: async () => { await api.call('start_work', {}); closeWindow(); await refresh(); toast('You are checked in. Have a good day!'); },
+  pauseWork: async () => { await api.call('stop_work', { p_done: null, p_end: null }); await refresh(); toast('Break started. Press Start again when you are back.'); },
+  attDay: (d, b) => canCheckIn(S, d) ? ACTIONS.startWork() : openWindow('attDay', d, b),
+  attMove: n => { S.attMove = Math.min(0, Math.max(-2, (S.attMove || 0) + +n)); draw(); },
   stopWork: (id, b) => openWindow('stopWork', null, b),
   askOff: (id, b) => openWindow('askOff', null, b),
   off: (id, b) => openWindow('off', id, b),
@@ -205,7 +208,7 @@ const FORMS = {
     toast(id ? 'Saved' : `Added to ${personOf(S, saved.assigned_to) === 'Nobody yet' ? 'the board' : personOf(S, saved.assigned_to)}`);
   },
   brand: async (v, id) => { const b = id ? await api.edit('brands', 'brand_id', +id, v) : await api.add('brands', v); if (!id) S.brand = b.brand_id; closeWindow(); await refresh(); toast(id ? 'Saved' : `${v.brand_name} has its own tab now`); },
-  stopWork: async v => { await api.call('stop_work', { p_done: v.done || null, p_end: v.end ? at(...v.end.split('T')).toISOString() : null }); closeWindow(); await refresh(); toast('Timer stopped. Well done!'); },
+  stopWork: async v => { await api.call('stop_work', { p_done: v.done || null, p_end: v.end ? at(...v.end.split('T')).toISOString() : null }); closeWindow(); await refresh(); toast('You are checked out. Well done!'); },
   askOff: async v => {
     const part = v.kind === 'hours';
     if (part && (!v.from || !v.to)) throw new Error('Set the time you go out and the time you are back.');
