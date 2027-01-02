@@ -16,7 +16,7 @@ A project management system for a creative department: monthly projects by brand
 - `lib/`: the Supabase library, version 2.110.0 (MIT licence)
 
 ## Set it up
-1. **Database:** make a project on supabase.com. In the SQL Editor, run `database/01_schema.sql`, `02_logic.sql`, `03_security.sql`, `04_time.sql` and `05_photos.sql`, in this order.
+1. **Database:** make a project on supabase.com. In the SQL Editor, run `database/01_schema.sql`, `02_logic.sql`, `03_security.sql`, `04_time.sql`, `05_photos.sql` and `06_links.sql`, in this order.
 2. **Close sign-up:** in Authentication, turn off "Allow new users to sign up". Only the lead makes logins.
 3. **First login:** in Authentication, Users, add a user with the email `yourid@team-board.local` and a password, and mark it as confirmed. Then run this in the SQL Editor:
    ```sql

@@ -82,7 +82,7 @@ function openWindow(name, id, from, extra) {
   }
   dlg.scrollTop = 0;
 }
-function redrawWindow() { if (win && ['project', 'day', 'times'].includes(win.name)) { const y = dlg.scrollTop; dlg.innerHTML = VIEW[win.name](S, win.id); dlg.scrollTop = y; } }
+function redrawWindow() { if (win && ['project', 'day', 'times'].includes(win.name)) { const y = dlg.scrollTop, l = dlg.querySelector('#wl'), typed = l && l.value !== l.defaultValue && l.value; dlg.innerHTML = VIEW[win.name](S, win.id); if (typed && dlg.querySelector('#wl')) dlg.querySelector('#wl').value = typed; dlg.scrollTop = y; } }
 function closeWindow() {
   if (!dlg.open || dlg.classList.contains('out')) return;
   win = null;
@@ -90,7 +90,7 @@ function closeWindow() {
   setTimeout(() => { if (dlg.classList.contains('out')) { dlg.classList.remove('out'); dlg.close(); } }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 300);
 }
 dlg.addEventListener('cancel', e => { e.preventDefault(); closeWindow(); });
-dlg.addEventListener('click', e => { if (e.target === dlg && !dlg.querySelector('form')) closeWindow(); });
+dlg.addEventListener('click', e => { if (e.target === dlg && !dlg.querySelector('form:not([data-form=workLink])') && [...dlg.querySelectorAll('input')].every(i => i.value === i.defaultValue)) closeWindow(); });
 function toast(text) {
   document.querySelector('.toast')?.remove();
   const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: text });
@@ -196,6 +196,12 @@ function reportText() {
 }
 // Forms: data-form="name" ------------------------------------------------
 const FORMS = {
+  // People often copy a link without the https:// in front
+  workLink: async (v, id, f) => {
+    const t = v.link.trim(), link = t && !/^[a-z]+:/i.test(t) ? 'https://' + t : t.replace(/^http:/i, 'https:');
+    if (link && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(link)) throw new Error('This does not look like a link. Copy it again from Google Drive.');
+    await api.call('set_link', { p_project: +id, p_link: link || null }); f.link.defaultValue = f.link.value; await refresh(); toast(link ? 'Link saved' : 'Link removed');
+  },
   login: async v => { await api.login(v.id, v.password); await enter(); },
   password: async (v, id, f) => { await api.newPassword(S.me.user_id, v.old, v.new); f.reset(); toast('Password changed'); },
   project: async (v, id) => {

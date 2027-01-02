@@ -12,7 +12,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public, auth, extensions to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated; alter default privileges in schema public grant all on functions to anon, authenticated;
 S
-for f in 01_schema 02_logic 03_security 04_time 05_photos; do $Q -1 -f "$D/$f.sql"; done
+for f in 01_schema 02_logic 03_security 04_time 05_photos 06_links; do $Q -1 -f "$D/$f.sql"; done
 $Q <<'S'
 insert into auth.users select ('00000000-0000-0000-0000-00000000000'||i)::uuid, 'user'||i||'@team-board.local' from generate_series(1,5) i;
 insert into members (auth_id,user_id,full_name,is_lead,is_active) values ('00000000-0000-0000-0000-000000000001','lead','Lead One',true,true),('00000000-0000-0000-0000-000000000002','ana','Ana Two',false,true),('00000000-0000-0000-0000-000000000003','left','Left Three',false,false);
@@ -52,6 +52,12 @@ no "even the owner cannot delete" owner "delete from projects" "never deleted"
 no "even the owner cannot empty a table" owner "truncate projects cascade" "never deleted"
 $Q -c "$(as lead) insert into projects (title,brand_id,type_id,assigned_to,assigned_by,start_date) values ('Not hers',1,1,1,'Lead','2027-01-02')"
 no "member cannot move others' work" ana "select set_status(2,'completed')" "only change your own"
+is "member adds the link of own work" ana "select set_link(1,' https://drive.google.com/x '); select work_link from projects where project_id=1" https://drive.google.com/x
+no "member cannot add a link to others' work" ana "select set_link(2,'https://drive.google.com/x')" "only change your own"
+no "stranger cannot add a link" stranger "select set_link(1,'https://drive.google.com/x')" "only change your own"
+no "no login: cannot add a link" anon "select set_link(1,'https://drive.google.com/x')" "permission denied"
+no "unsafe work link refused" ana "select set_link(1,'javascript:x')" "starts with https"
+is "lead can clear a link" lead "select set_link(1,''); select work_link is null from projects where project_id=1" t
 is "completed date is filled in" ana "select set_status(1,'completed'); select completed_on is not null from projects where project_id=1" t
 is "report counts review and completion" lead "select sent_for_review||'|'||completed from team_report(current_date-1,current_date+1) where full_name='Ana Two'" "1|1"
 is "removed projects leave the report" lead "update projects set is_archived=true where project_id=1; select sent_for_review||'|'||completed from team_report(current_date-1,current_date+1) where full_name='Ana Two'" "0|0"
